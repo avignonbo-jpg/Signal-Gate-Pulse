@@ -85,7 +85,7 @@ jobs:
           disable-animations: true
           working-directory: ./android
           script: |
-            set -euo pipefail
+            set -eu
             ./gradlew \
               -I "$RUNNER_TEMP/sqlcipher-461.init.gradle" \
               :app:connectedPulseDebugAndroidTest \
