@@ -1,0 +1,105 @@
+
+name: SQLCipher 4.6.1 Candidate Instrumented Runtime
+
+# Candidate-only runtime validation.
+# SQLCipher 4.6.1 is applied through a temporary Gradle override.
+# Production dependency declarations remain unchanged.
+
+on:
+  pull_request:
+    branches: [ consumer-v1 ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sqlcipher-461-instrumented:
+    name: SQLCipher 4.6.1 Instrumented Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Create temporary SQLCipher 4.6.1 override
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/sqlcipher-461.init.gradle" <<'GRADLE'
+          allprojects {
+              configurations.configureEach {
+                  resolutionStrategy.eachDependency { details ->
+                      if (details.requested.group == "net.zetetic" &&
+                          details.requested.name == "sqlcipher-android") {
+                          details.useVersion("4.6.1")
+                      }
+                  }
+              }
+          }
+          GRADLE
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./android/gradlew
+
+      - name: Verify SQLCipher 4.6.1 runtime dependency
+        working-directory: android
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew \
+            -I "$RUNNER_TEMP/sqlcipher-461.init.gradle" \
+            :app:dependencyInsight \
+            --configuration pulseDebugRuntimeClasspath \
+            --dependency sqlcipher-android \
+            --no-daemon \
+            --stacktrace \
+            | tee "$RUNNER_TEMP/sqlcipher-461-runtime-dependency.txt"
+
+          grep -Fq 'net.zetetic:sqlcipher-android:4.6.1' \
+            "$RUNNER_TEMP/sqlcipher-461-runtime-dependency.txt"
+
+      - name: Run Pulse instrumented tests with SQLCipher 4.6.1
+        uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: Nexus 6
+          force-avd-creation: false
+          disable-animations: true
+          working-directory: ./android
+          script: |
+            set -euo pipefail
+            ./gradlew \
+              -I "$RUNNER_TEMP/sqlcipher-461.init.gradle" \
+              :app:connectedPulseDebugAndroidTest \
+              --no-daemon \
+              --stacktrace
+
+      - name: Upload SQLCipher 4.6.1 instrumented test results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sqlcipher-4.6.1-instrumented-runtime-${{ github.run_number }}
+          path: |
+            android/app/build/outputs/androidTest-results/**
+            android/app/build/reports/androidTests/**
+            ${{ runner.temp }}/sqlcipher-461-runtime-dependency.txt
+          if-no-files-found: warn
+          retention-days: 14
