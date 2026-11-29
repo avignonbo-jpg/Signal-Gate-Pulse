@@ -86,11 +86,7 @@ jobs:
           working-directory: ./android
           script: |
             set -eu
-            ./gradlew \
-              -I "$RUNNER_TEMP/sqlcipher-461.init.gradle" \
-              :app:connectedPulseDebugAndroidTest \
-              --no-daemon \
-              --stacktrace
+            ./gradlew -I "$RUNNER_TEMP/sqlcipher-461.init.gradle" :app:connectedPulseDebugAndroidTest --no-daemon --stacktrace
 
       - name: Upload SQLCipher 4.6.1 instrumented test results
         if: always()
