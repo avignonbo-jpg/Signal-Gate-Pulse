@@ -8,14 +8,15 @@ permissions:
 
 jobs:
   crash-diagnostic:
+    if: github.ref == 'refs/heads/test/sqlcipher-4.6.1-candidate'
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
     steps:
-      - name: Checkout consumer-v1 branch
+      - name: Checkout candidate branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: consumer-v1
+          ref: test/sqlcipher-4.6.1-candidate
 
       - name: Enable KVM
         run: |
@@ -99,14 +100,15 @@ jobs:
           retention-days: 7
 
   crash-diagnostic-release:
+    if: github.ref == 'refs/heads/test/sqlcipher-4.6.1-candidate'
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
     steps:
-      - name: Checkout consumer-v1 branch
+      - name: Checkout candidate branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: consumer-v1
+          ref: test/sqlcipher-4.6.1-candidate
 
       - name: Enable KVM
         run: |
