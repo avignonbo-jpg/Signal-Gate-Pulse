@@ -8,6 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -32,7 +33,7 @@ class SettingRepositoryTest {
     @Test fun setSetting_updatesWhenKeyAlreadyExists(): Unit = runBlocking {
         whenever(dao.getSettingByKey("theme")).thenReturn(SettingEntry(key = "theme", value = "light"))
         repository.setSetting("theme", "dark")
-        verify(dao).updateSettingValue("theme", "dark", any())
+        verify(dao).updateSettingValue(eq("theme"), eq("dark"), any())
         verify(dao, never()).insertSetting(any())
     }
 
