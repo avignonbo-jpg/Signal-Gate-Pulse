@@ -39,6 +39,16 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-02 — Align candidate JVM unit-test total with validated test inventory
+Who: Repository automation / candidate-branch validation.
+What: Updated the candidate's exact JVM unit-test total from 138 to 166 in both `scripts/check-test-integrity.sh` and `.github/workflows/wp-2-build-gates.yml`. The change reflects the verified suite composition: 138 pre-existing tests plus 28 tests in five newly added JVM test classes (BloomFilterEngineTest: 4; PrecedenceEngineTest: 6; SanitizationEngineTest: 6; CallLogRepositoryTest: 6; SettingRepositoryTest: 6). The candidate JUnit artifact contained 41 XML suite files and reported 166 tests, 0 failures, 0 errors, and 0 skipped. The SQLCipher instrumented test is under `src/androidTest` and is not included in this JVM total.
+Files touched: `scripts/check-test-integrity.sh`; `.github/workflows/wp-2-build-gates.yml`; `PROJECT_LEDGER.md`.
+Scope: candidate branch `test/sqlcipher-4.6.1-candidate` only; no production Kotlin, application behavior, SQLCipher workflow, or `consumer-v1` changes. This is a CI gate-baseline correction, not a relaxation of test execution or result requirements. No tests were removed, skipped, or weakened.
+Validation status: sandbox-only; source-level count reconciliation and prior JUnit artifact review complete; CI pending for this commit; no device run. The pre-WP-2 README was stale, and script comments were stale and are now corrected. Existing successful candidate evidence at `d9d34043cd93bfc4590d626fce496fb2dd4d978d` is retained as the parent commit. The new gate must pass on this commit before the correction is considered CI-verified.
+Status: Awaiting CI validation.
+Signature: Repository automation / candidate-branch validation — 2026-12-02
+
+
 2026-10-28 — MainApplication.onCreate() DB-init deadline added (withTimeoutOrNull)
 Who: Claude (Sonnet), chat session (not Manus AI).
 What: MainApplication.onCreate()'s runBlocking DB/Keystore/seedRequiredSources() block had no timeout — unbounded since the app's inception. This is newly relevant given the 2026-09-10 real-device entry above showing ~1.2s of StrictMode-flagged main-thread work in that exact block, and given the open §4.0.7 pre-release gate. Wrapped the existing work in withTimeoutOrNull(DATABASE_INIT_BUDGET_MS = 2000L): on expiry, logs an explicit "SECURITY:" line and lets onCreate() proceed with seeding possibly incomplete — the same already-tolerated state the existing catch(Exception) branch produces today — rather than blocking indefinitely. This does NOT change the seedRequiredSources() ordering guarantee in the class doc (Architecture Contract §2) — seeding still runs synchronously, still before anything else in onCreate() proceeds; it only stops that work from being able to run unbounded. Deliberately did NOT touch SignalGateCallScreeningService's existing withTimeout(3_500) decision budget to make the arithmetic fit under Android's 5000ms deadline (2000 + 3500 = 5500ms on paper) — narrowing that is a separate, undecided product tradeoff (less decision time pushes more real calls into SECURITY_FAILURE) and is flagged, not silently resolved, in the new class doc.
