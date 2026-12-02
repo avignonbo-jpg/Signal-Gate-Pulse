@@ -128,7 +128,7 @@ else
         'git diff --check' \
         'testPulseDebugUnitTest' \
         'assemblePulseDebug' \
-        'expected = {"tests": 138, "failures": 0, "errors": 0, "skipped": 0}'; do
+        'expected = {"tests": 166, "failures": 0, "errors": 0, "skipped": 0}'; do
         if ! printf '%s\n' "$workflow" | grep -Fq "$required"; then
             fail "$WP2_WORKFLOW: required blocking-gate content missing: $required"
         fi
