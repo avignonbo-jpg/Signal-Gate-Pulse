@@ -29,14 +29,14 @@ class SettingRepositoryTest {
         verify(dao, never()).updateSettingValue(any(), any(), any())
     }
 
-    @Test fun setSetting_updatesWhenKeyAlreadyExists() = runBlocking {
+    @Test fun setSetting_updatesWhenKeyAlreadyExists(): Unit = runBlocking {
         whenever(dao.getSettingByKey("theme")).thenReturn(SettingEntry(key = "theme", value = "light"))
         repository.setSetting("theme", "dark")
         verify(dao).updateSettingValue("theme", "dark", any())
         verify(dao, never()).insertSetting(any())
     }
 
-    @Test fun getSettingValue_forwardsNullableValue() = runBlocking {
+    @Test fun getSettingValue_forwardsNullableValue(): Unit = runBlocking {
         whenever(dao.getSettingValue("missing")).thenReturn(null)
         assertNull(repository.getSettingValue("missing"))
         verify(dao).getSettingValue("missing")

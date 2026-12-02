@@ -46,7 +46,7 @@ class CallLogRepositoryTest {
         assertEquals("+1 (202) 555-0100", input.phoneNumber)
     }
 
-    @Test fun getCallsByPhoneNumber_forwardsArgumentAndResult() = runBlocking {
+    @Test fun getCallsByPhoneNumber_forwardsArgumentAndResult(): Unit = runBlocking {
         val expected = listOf(entry())
         whenever(dao.getCallsByPhoneNumber("+12025550100")).thenReturn(expected)
         assertEquals(expected, repository.getCallsByPhoneNumber("+12025550100"))
@@ -65,7 +65,7 @@ class CallLogRepositoryTest {
         verify(dao).deleteCallLog(value)
     }
 
-    @Test fun countAndRangeMethods_forwardArgumentsAndResults() = runBlocking {
+    @Test fun countAndRangeMethods_forwardArgumentsAndResults(): Unit = runBlocking {
         whenever(dao.getBlockedCallsCount(100L)).thenReturn(7)
         whenever(dao.getCallsInRange(100L, 200L)).thenReturn(11)
         assertEquals(7, repository.getBlockedCallsCount(100L))
