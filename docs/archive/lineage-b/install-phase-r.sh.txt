@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+# install-phase-r.sh — brings your repo from "27dc736 + uncommitted programme files" to a fully governed,
+# committed state on ONE NEW LOCAL BRANCH, in four stages, running the repo's own gates after each.
+# It never pushes and never touches consumer-v1. If anything fails it stops and tells you how to undo.
+#
+# Stage 1  Commit the programme work from snapshot 1b38a22 (48 files). Works whether those files are already in
+#          your working tree (uncommitted) or not yet applied (clean 27dc736); a patch built from the snapshot
+#          proves the tree matches before anything is committed.
+# Stage 2  D18: restore ONE debug-only caller-number log line (marked // EX-06) and narrow drift Rule 9 to it.
+# Stage 3  Governance (Build Plan T-001, T-002, T-004, T-005 and the T-003 script): archive the pre-rollover
+#          files from fda4c83, append the ledger entries, adopt Contract v2.1, Source of Truth rev B2, Build Plan,
+#          findings, Manus file and README pointers.
+# Stage 4  Pre-Play tripwire: PRE-PLAY-CHECKLIST.md plus a Gradle guard on release bundles.
+#
+# Usage (Termux):  cd ~/Signal-Gate-Pulse && bash ~/pulse-phase-r-bundle/install-phase-r.sh ~/pulse-phase-r-bundle
+# Test overrides (leave unset normally): ARCH_REF, BASELINE_REF, BRANCH.
+set -euo pipefail
+
+BUNDLE="${1:-}"
+[ -n "$BUNDLE" ] && [ -d "$BUNDLE/patches" ] || { echo "Usage: bash install-phase-r.sh <path-to-pulse-phase-r-bundle>"; exit 2; }
+BUNDLE="$(cd "$BUNDLE" && pwd)"
+cd "$(git rev-parse --show-toplevel)"
+
+ARCH="${ARCH_REF:-fda4c83}"
+BASELINE="${BASELINE_REF:-27dc7364a9e161a038f93323091cf023bb671fe6}"
+BRANCH="${BRANCH:-phase-r/all}"
+TODAY="$(date +%F)"
+SNAP_SHA="1b38a22cb9c41e5ee08d612829f1ae0a37035532"
+ACCEPT_RESET="${ACCEPT_RESET_HASHES:-efb5c64}"   # commit(s) the continuity gate reports as REMOVAL that the owner accepted (D3-LEDGER)
+
+say() { printf '\n== %s\n' "$*"; }
+die() { echo "STOP: $*" >&2; echo "Nothing was pushed. To discard everything: git checkout consumer-v1 && git branch -D $BRANCH" >&2; exit 1; }
+commit_if_changed() {  # $1 subject, $2 body (citation); commits only when something is staged
+  if git diff --cached --quiet; then echo "  nothing new to commit for: $1"; else git commit -q -m "$1" -m "$2"; fi
+}
+gates() {  # run the cheap gates after a stage
+  local label="$1" f=0
+  bash scripts/check-architecture-drift.sh >/tmp/pr-drift.out 2>&1 && echo "  PASS  drift ($label)" || { echo "  FAIL  drift ($label)"; sed 's/^/        /' /tmp/pr-drift.out | tail -8; f=1; }
+  bash scripts/check-ledger-updated.sh "$START" >/tmp/pr-ledger.out 2>&1 && echo "  PASS  ledger append-only ($label)" || { echo "  FAIL  ledger gate ($label)"; sed 's/^/        /' /tmp/pr-ledger.out | tail -8; f=1; }
+  [ "$f" -eq 0 ] || die "a gate failed after stage: $label"
+}
+insert_entry() {  # $1 = template file; skips if an entry with the same title already exists
+  local file="$1" title line tmp ent
+  title="$(head -1 "$file" | sed 's/^@DATE@ — //')"
+  if grep -Fq " — $title" PROJECT_LEDGER.md; then echo "  skip (already present): $title"; return 0; fi
+  tmp="$(mktemp)"; ent="$(mktemp)"
+  sed "s/@DATE@/$TODAY/g" "$file" > "$ent"
+  if grep -q '@RESET_LINES@' "$ent"; then   # one "Accepted-reset:" line per accepted commit
+    local rl; rl="$(mktemp)"
+    for h in $ACCEPT_RESET; do echo "Accepted-reset: $h — owner decision D3-LEDGER (ledger cut accepted as a reset; originals archived in docs/archive/)" >> "$rl"; done
+    sed -e '/@RESET_LINES@/{' -e "r $rl" -e 'd' -e '}' "$ent" > "$ent.2" && mv "$ent.2" "$ent"; rm -f "$rl"
+  fi
+  line="$(grep -nE '^[0-9]{4}-[0-9]{2}-[0-9]{2} — ' PROJECT_LEDGER.md | head -1 | cut -d: -f1)"
+  [ -n "$line" ] || die "no dated entry found in PROJECT_LEDGER.md"
+  { head -n $((line - 1)) PROJECT_LEDGER.md; cat "$ent"; echo; tail -n +"$line" PROJECT_LEDGER.md; } > "$tmp"
+  cp "$tmp" PROJECT_LEDGER.md; rm -f "$tmp" "$ent"; echo "  added: $title"
+}
+
+# ------------------------------------------------------------------ preflight
+say "Preflight"
+git cat-file -e "$ARCH^{commit}" 2>/dev/null || die "commit $ARCH is not in this clone (need full history). Run: git fetch origin  (or git fetch --unshallow)"
+git merge-base --is-ancestor "$BASELINE" HEAD 2>/dev/null || die "HEAD does not contain $BASELINE. Run: git checkout consumer-v1 && git pull --ff-only"
+git rev-parse --verify -q "refs/heads/$BRANCH" >/dev/null && die "branch $BRANCH already exists. Delete it or set BRANCH=<other name>."
+for f in patches/1b38a22-on-27dc736.patch patches/0002-d18-ex06.patch patches/0003-continuity-accept-reset.patch patches/0004-pre-play-tripwire.patch files/PRE-PLAY-CHECKLIST.md \
+         docs/Architecture-Contract-v2.1.md docs/SOURCE-OF-TRUTH-B2.md docs/PULSE-BUILD-PLAN.md docs/PULSE-BRANCH40-FINDINGS.md \
+         docs/SignalGate-Pulse-Manus-Instructions-B1.json docs/README.new.md scripts/check-governance-refs.sh scripts/check-16kb-alignment.sh; do
+  [ -f "$BUNDLE/$f" ] || die "bundle file missing: $f"
+done
+START="$(git rev-parse HEAD)"
+SNAP_PATCH="$BUNDLE/patches/1b38a22-on-27dc736.patch"
+# numstat -z handles file names with spaces (one snapshot file is "SignalGatePulseAudit_… (1).md")
+SNAP_FILES="$(git apply --numstat -z "$SNAP_PATCH" | tr '\0' '\n' | cut -f3-)"
+echo "Starting commit: $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HEAD); new branch: $BRANCH"
+
+# ------------------------------------------------------------------ stage 1
+say "Stage 1: programme work from snapshot 1b38a22"
+if [ -f android/version.properties ] && git ls-files --error-unmatch android/version.properties >/dev/null 2>&1; then
+  MODE="present"; echo "  already committed in this history (android/version.properties is tracked): skipping stage 1"
+elif git apply -R --check "$SNAP_PATCH" 2>/dev/null; then
+  MODE="worktree"; echo "  the working tree already contains the snapshot content (verified against the patch, reverse check): committing it"
+elif git apply --check "$SNAP_PATCH" 2>/dev/null; then
+  MODE="apply"; echo "  snapshot content not present; applying the patch"
+else
+  die "the working tree matches neither 27dc736 nor the snapshot. Some of the 48 files differ. Run: git status --short  and  git diff --stat  and send me the output."
+fi
+if [ "$MODE" != "present" ]; then
+  [ "$MODE" = "worktree" ] || [ -z "$(git status --porcelain --untracked-files=no)" ] || die "tracked files have uncommitted changes. Commit or stash them first."
+  git checkout -q -b "$BRANCH"
+  [ "$MODE" = "apply" ] && git apply --index "$SNAP_PATCH"
+  insert_entry "$BUNDLE/ledger-entries/05-snapshot-provenance.txt"
+  # stage exactly the 48 snapshot files (plus the ledger), nothing else
+  while IFS= read -r f; do git add -- "$f"; done <<< "$SNAP_FILES"
+  git add -- PROJECT_LEDGER.md
+  LEFT="$(git status --porcelain | grep -v '^[AMDR] ' | grep -v '^?? Signal-Gate-Pulse/' || true)"
+  [ -z "$LEFT" ] || { echo "  note: these working-tree changes are NOT part of the snapshot and were left alone:"; echo "$LEFT" | sed 's/^/        /' | head -20; }
+  commit_if_changed "Import programme work from SignalGate-Pulse@1b38a22 (contract v2.0, new gates, failure visibility, version identity, data export/delete) as one commit" \
+"Source: snapshot of commit $SNAP_SHA, 48 files (21 new, 27 changed), applied on 27dc736; original history and authorship are not carried over. Not reviewed line by line by the importer; CI has not run.
+CONTRACT-v2 §0.3 and 0.4 / SEC-L1 / INV-015"
+else
+  git checkout -q -b "$BRANCH"
+fi
+gates "stage 1"
+
+# ------------------------------------------------------------------ stage 2
+say "Stage 2: D18 debug-only exception EX-06"
+ENGINE=android/app/src/main/java/com/signalgate/pulse/logic/CallScreeningEngine.kt
+if grep -q '// EX-06$' "$ENGINE" 2>/dev/null; then
+  echo "  EX-06 marker already present: skipping the code change"
+else
+  git apply --check "$BUNDLE/patches/0002-d18-ex06.patch" || die "the D18 patch does not apply (CallScreeningEngine.kt or the drift script differs from the snapshot)"
+  git apply --index "$BUNDLE/patches/0002-d18-ex06.patch"
+fi
+insert_entry "$BUNDLE/ledger-entries/25-d18-ex06.txt"
+git add PROJECT_LEDGER.md
+commit_if_changed "CallScreeningEngine.kt, drift Rule 9: keep one debug-only caller-number log line (EX-06, owner decision D18)" \
+"Restores the line inside BuildConfig.DEBUG with a trailing // EX-06 marker; Rule 9 allows exactly that one line; it must be removed before release (PRE-PLAY-CHECKLIST.md).
+CONTRACT-v2 §8.2 / SEC-L1 / INV-007"
+gates "stage 2"
+
+# ------------------------------------------------------------------ stage 3
+say "Stage 3: governance (T-001 archive, T-002/T-004 ledger, T-005 adoption, T-003 script)"
+mkdir -p docs/archive
+SRCS=(PROJECT_LEDGER.md SECURITY-DEVOPS-BUILD-PLAN.md README.md Architecture-Contract.md Source-Of-Truth.md)
+DSTS=(fda4c83_PROJECT_LEDGER.md fda4c83_SECURITY-DEVOPS-BUILD-PLAN.md fda4c83_README.md fda4c83_Architecture-Contract-v4.md fda4c83_Source-Of-Truth.md)
+INDEX=""
+for i in "${!SRCS[@]}"; do
+  src="${SRCS[$i]}"; dst="docs/archive/${DSTS[$i]}"
+  git show "$ARCH:$src" > "$dst" || die "could not read $src at $ARCH"
+  a="$(git show "$ARCH:$src" | sha256sum | cut -d' ' -f1)"; b="$(sha256sum "$dst" | cut -d' ' -f1)"
+  [ "$a" = "$b" ] || die "checksum mismatch for $dst"
+  INDEX="${INDEX}| \`${DSTS[$i]}\` | \`${src}\` at ${ARCH} | $(wc -l < "$dst" | tr -d ' ') | ${b} |"$'\n'
+  echo "  archived ${DSTS[$i]}"
+done
+{
+  cat <<'ARCHIVE_EOF'
+# Archive: pre-rollover governance files
+
+These files are history, not authority. They were exported byte for byte from commit `fda4c83`, the last
+commit before three commits on 2026-10-25 (`efb5c64`, `c9b5b86`, `20748ce`) cut the ledger, README, security
+plan and contract (owner decision D3-LEDGER: accepted as a reset, kept here). Do not edit them, not even for typos.
+Current authority is described in `README.md`.
+
+Re-create any of them with `git show fda4c83:<original path>`; the checksums below must match.
+
+| Archived file | Original | Lines | sha256 |
+|---|---|---|---|
+ARCHIVE_EOF
+  printf '%s' "$INDEX"
+  cat <<'ARCHIVE_EOF'
+
+`fda4c83_Architecture-Contract-v4.md` is the v4 text. The release roadmap's section citations (for example
+"section 10" or "section 13") refer to its numbering; Architecture-Contract.md v2.1, appendix A, maps them.
+ARCHIVE_EOF
+} > docs/archive/README.md
+git add docs/archive
+commit_if_changed "Archive pre-rollover governance files from fda4c83 into docs/archive/ (new files only)" \
+"Decision D3-LEDGER: the 2026-10-25 cut is accepted as a reset; the originals stay recoverable here, checksummed.
+CONTRACT-v2 §0.3 / SEC-L1 / INV-020"
+
+insert_entry "$BUNDLE/ledger-entries/40-governance-record.txt"
+insert_entry "$BUNDLE/ledger-entries/30-owner-decisions.txt"
+insert_entry "$BUNDLE/ledger-entries/20-claude-attestation.txt"
+insert_entry "$BUNDLE/ledger-entries/10-owner-signoff.txt"
+git add PROJECT_LEDGER.md
+commit_if_changed "PROJECT_LEDGER.md: record owner sign-off, decisions D3-LEDGER/D12/D17/D18, attestation and governance record (append-only)" \
+"CONTRACT-v2 §8.3 and 12 / SEC-L1 / INV-020"
+
+if grep -q 'Accepted-reset' scripts/check-ledger-continuity.sh; then
+  echo "  continuity gate already honours Accepted-reset lines: skipping"
+else
+  git apply --check "$BUNDLE/patches/0003-continuity-accept-reset.patch" || die "the continuity patch does not apply (scripts/check-ledger-continuity.sh differs from the snapshot)"
+  git apply --index "$BUNDLE/patches/0003-continuity-accept-reset.patch"
+fi
+commit_if_changed "scripts/check-ledger-continuity.sh: honour 'Accepted-reset: <commit>' ledger lines (owner decision D3-LEDGER)" \
+"Gate-file edit approved by running this installer. Only commits named in the ledger are accepted; any other removal still fails.
+CONTRACT-v2 §6.1 / SEC-L1 / INV-020"
+
+cp "$BUNDLE/docs/Architecture-Contract-v2.1.md" Architecture-Contract.md
+cp "$BUNDLE/docs/SOURCE-OF-TRUTH-B2.md" Source-Of-Truth.md
+cp "$BUNDLE/docs/PULSE-BUILD-PLAN.md" PULSE-BUILD-PLAN.md
+mkdir -p docs/audit docs/manus
+cp "$BUNDLE/docs/PULSE-BRANCH40-FINDINGS.md" docs/audit/PULSE-BRANCH40-FINDINGS.md
+cp "$BUNDLE/docs/SignalGate-Pulse-Manus-Instructions-B1.json" docs/manus/SignalGate-Pulse-Manus-Instructions-B1.json
+cp "$BUNDLE/docs/README.new.md" README.md
+OLD_AUDIT="SignalGatePulseAudit_20261025_SOURCE_OF_TRUTH (1).md"
+if [ -f "$OLD_AUDIT" ]; then git mv "$OLD_AUDIT" docs/audit/SOURCE_OF_TRUTH_2026-10-25.md; echo "  moved the old audit snapshot into docs/audit/"; fi
+git add Architecture-Contract.md Source-Of-Truth.md PULSE-BUILD-PLAN.md README.md docs
+commit_if_changed "Architecture-Contract.md v2.1 (adds sections 0.6, 2.6, 8.3, 8.4, B0, INV-016..021, EX-06); Source-Of-Truth.md rev B2; add Build Plan, findings, Manus file; README pointers" \
+"Adopts the contract additions per the owner sign-off recorded in PROJECT_LEDGER.md; the old audit snapshot moves to docs/audit/.
+CONTRACT-v2 §0.5 and 0.6 / SEC-L1 / INV-020"
+
+cp "$BUNDLE/scripts/check-governance-refs.sh" scripts/check-governance-refs.sh && chmod +x scripts/check-governance-refs.sh
+cp "$BUNDLE/scripts/check-16kb-alignment.sh" scripts/check-16kb-alignment.sh && chmod +x scripts/check-16kb-alignment.sh
+git add scripts/check-governance-refs.sh scripts/check-16kb-alignment.sh
+commit_if_changed "Add scripts/check-governance-refs.sh and scripts/check-16kb-alignment.sh (not yet wired into CI)" \
+"Governance reference and shrink check (G-5) and the 16 KB native-library check (G-9); both are run by hand until wired.
+CONTRACT-v2 §6.1 / SEC-L1 / INV-020"
+gates "stage 3"
+
+# ------------------------------------------------------------------ stage 4
+say "Stage 4: pre-Play tripwire (D12 deferred applicationId, D18 EX-06 removal)"
+if grep -q 'PRE-PLAY TRIPWIRE' android/app/build.gradle; then
+  echo "  tripwire already present in android/app/build.gradle: skipping"
+else
+  git apply --check "$BUNDLE/patches/0004-pre-play-tripwire.patch" || die "the pre-Play patch does not apply (android/app/build.gradle differs from the snapshot)"
+  git apply --index "$BUNDLE/patches/0004-pre-play-tripwire.patch"
+fi
+[ -f PRE-PLAY-CHECKLIST.md ] || cp "$BUNDLE/files/PRE-PLAY-CHECKLIST.md" PRE-PLAY-CHECKLIST.md
+insert_entry "$BUNDLE/ledger-entries/60-pre-play.txt"
+git add PRE-PLAY-CHECKLIST.md PROJECT_LEDGER.md android/app/build.gradle
+commit_if_changed "android/app/build.gradle and PRE-PLAY-CHECKLIST.md: Play bundle build fails until the checklist is ticked and EX-06 is removed" \
+"Release APKs only print a reminder. The applicationId rename is deferred (D12); applicationId only, the Kotlin package stays.
+CONTRACT-v2 §6.1 G-11 / SEC-L1 / INV-021"
+gates "stage 4"
+
+# ------------------------------------------------------------------ final gates + summary
+say "Final check (every gate against the starting commit $(git rev-parse --short "$START"))"
+FAILED=0
+run() { local n="$1"; shift; if "$@" >/tmp/pr-final.out 2>&1; then echo "  PASS  $n"; else echo "  FAIL  $n"; sed 's/^/        /' /tmp/pr-final.out | tail -10; FAILED=1; fi; }
+run "architecture drift"       bash scripts/check-architecture-drift.sh
+run "ledger append-only"       bash scripts/check-ledger-updated.sh "$START"
+[ -f scripts/check-ledger-continuity.sh ] && run "ledger continuity (accepted resets: $ACCEPT_RESET)" bash scripts/check-ledger-continuity.sh
+[ -f scripts/check-test-integrity.sh ]    && run "test integrity" bash scripts/check-test-integrity.sh "$START" HEAD
+run "governance refs and shrink" bash scripts/check-governance-refs.sh --base "$START"
+echo; git --no-pager log --oneline "$START"..HEAD
+echo; git --no-pager diff --stat "$START"..HEAD | tail -3
+[ "$FAILED" -eq 0 ] || die "a final gate failed (see above). If the continuity gate names a REMOVAL commit other than efb5c64, rerun on a fresh branch with ACCEPT_RESET_HASHES=\"efb5c64 <other hash>\" only if you accept that reset too."
+echo
+echo "All gates pass locally (this is NOT a CI run). Nothing has been pushed."
+echo "Check:   bash $BUNDLE/verify-phase-r.sh"
+echo "Publish: git checkout consumer-v1 && git merge --ff-only $BRANCH && git push origin consumer-v1   (starts CI; watch it)"
+echo "   or:   git push -u origin $BRANCH   (to review on GitHub first)"

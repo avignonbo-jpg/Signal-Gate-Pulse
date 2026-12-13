@@ -1,0 +1,12 @@
+@DATE@ — D18 exception EX-06: debug-only caller-number log restored; drift Rule 9 narrowed
+Who: Claude (Sonnet), chat session (not Manus AI); applied by the owner.
+What: Owner decision D18 (final, 2026-11): keep the debug caller-number log because it is needed for live-device testing, and remove it before release. The snapshot's S1.5 had replaced the log line with a redacted message and added drift Rule 9 forbidding a number in any log statement. In logic/CallScreeningEngine.kt the original line is restored inside "if (BuildConfig.DEBUG)", marked with a trailing "// EX-06", with the redacted message kept in the else branch and a comment block explaining why, how it is enforced and how to remove it; import com.signalgate.pulse.BuildConfig added. In scripts/check-architecture-drift.sh Rule 9 now ignores lines ending in "// EX-06" and a new check fails if the marker appears twice or in any file other than logic/CallScreeningEngine.kt. Seeded misuse tested in a scratch copy: marker in another file gives 2 violations; the number logged without the marker gives 1 violation; the real tree passes. Contract v2.1 records the exception as EX-06.
+Citation: CONTRACT-v2 §8.2 / SEC-L1 / INV-007
+Files touched: android/app/src/main/java/com/signalgate/pulse/logic/CallScreeningEngine.kt; scripts/check-architecture-drift.sh; PROJECT_LEDGER.md.
+Layers touched: Domain (logging statement only; no decision logic changed); drift gate.
+Contract consulted: yes — INV-007 and the snapshot's Rule 9; ledger entry of 2026-10-06 (owner authorization for debug-viewer logs) as it appears at commit fda4c83.
+Validation: sandbox-only. Brace count 31/31 (was 29/29), string-template count unchanged (8), BuildConfig import used; drift check passes on the real tree and fails on both seeded misuses. Not compiled; CI pending; no device run.
+Status: Ready for commit/push. Do not mark closed until CI passes. The marker MUST be removed before release (PRE-PLAY-CHECKLIST.md item 2); the Gradle tripwire blocks a Play bundle while it exists.
+Follow-up needed: (1) owner removes the line before any release candidate; (2) confirm on a debug build that the viewer shows the number again.
+Signature: Claude (Sonnet) — @DATE@
+--- End of ledger entry ---

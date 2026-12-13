@@ -1,0 +1,1881 @@
+{
+  "handoff_version": "B1",
+  "generated": "2026-11-04",
+  "project": "SignalGate Pulse",
+  "branch": "consumer-v1",
+  "baseline_commit": "27dc7364a9e161a038f93323091cf023bb671fe6",
+  "baseline_note": "Branch 40 = origin/consumer-v1 head (2026-10-28). Verified from the zip archive comment and the owner's git fetch. Commit fda4c83 is the last commit before the governance rollover and holds the full original ledger, security plan, README and v4 contract. REBASE (2026-11): the owner's working tree is 27dc736 plus the programme work from snapshot 1b38a22, the D18 exception and the pre-Play tripwire; install-phase-r.sh commits them. Contract is version 2.1 of Architecture-Contract.md (citation grammar CONTRACT-v2).",
+  "governing_contract": "Architecture-Contract.md version 2.1 (owner sign-off 2026-11). Until the startup redesign (T-204) lands, the recorded rule stays in force: Application.onCreate must not return before the required source rows exist.",
+  "authoritative_source_of_truth": "None document-based. Precedence: live code at the pinned SHA, then CI runs with run ids, then the contract, then PULSE-BUILD-PLAN.md, then Source-Of-Truth.md (rev B2) (descriptive only), then PROJECT_LEDGER.md (history). The Rev6 'Consolidated Build Plan' is the 2026-10-25 audit snapshot renamed and has no task list; do not treat it as authoritative and do not merge its branches.",
+  "required_inputs_from_owner": [
+    "Architecture-Contract.md (v2.1)",
+    "Source-Of-Truth.md (rev B2)",
+    "PULSE-BUILD-PLAN.md",
+    "PULSE-BRANCH40-FINDINGS.md",
+    "patch-01 applied and pushed (apply-patch-01.sh), with its CI run id",
+    "Owner decisions listed under owner_decisions, as they are made"
+  ],
+  "pseudo_dependencies": {
+    "PHASE_R": [
+      "T-001",
+      "T-004",
+      "T-005"
+    ]
+  },
+  "global_guardrails": [
+    "SCOPE: allowed_files is the complete scope of a task. A path prefixed NEW: may be created; anything else must already exist. Touching any other file is a stop-and-flag event, never a quiet addition.",
+    "NO SCOPE CREEP: no 'while I am here' changes. Commit 0a7ee9f bundled an unannounced removal of AppLogCapture.install() into a timeout change and broke the debug log buffer for days. Anything else you notice goes under observations in your report, not into the diff.",
+    "DIFF CHECK BEFORE EVERY COMMIT: run `git diff --stat` and `git diff --name-only`; every path must be in allowed_files. Paste both into the report.",
+    "READ BEFORE EDIT: read the full target file (not just headers, not from memory) and the surrounding files listed in required_review before changing anything, to avoid duplicate work, build failures and outages.",
+    "COMMENTS: put comments in source files that explain the programmatic reasoning, written for future maintainers and other AI agents. Cite an invariant id (INV-nnn), not a section number, so renumbering cannot orphan the comment.",
+    "KOTLIN OUTPUT CHECKS before outputting or committing any Kotlin file: count opening and closing braces and confirm they match; confirm every import is used and every referenced symbol is imported; check no string template ($ or ${} pattern) was altered, compare the count of '${' before and after; never write Kotlin through an unquoted shell heredoc (use a quoted delimiter such as 'EOF', or write with a script).",
+    "PRECEDENCE: live code at the pinned SHA beats CI results beats contract beats plan beats source of truth beats ledger. If documents disagree with code, record the discrepancy; do not edit the document or the code to hide it.",
+    "SANDBOX LIMITS: your sandbox cannot run Gradle, the emulator or instrumented tests. You may run shell scripts (scripts/check-*.sh), git, grep and static reading. Never write that something 'passed', 'works' or 'is fixed' without a run id or a pasted command output. Use the qualifiers sandbox-only, CI pending, no device run.",
+    "EVIDENCE TAGS in every report line: [CODE] read in source at the pinned SHA; [RUN:<id>] a specific CI or device run; [DOC] stated by a document; [UNVERIFIED] not checked. Reading a workflow file is never [RUN].",
+    "BRANCH AND MERGE: work on a branch named manus/<task-id>, open a pull request against consumer-v1, never merge it, never push directly to consumer-v1, never force-push, never rewrite history, never revert a commit (a revert of 27dc736 would also remove the documentation it added).",
+    "CI GATES ARE FROZEN: never weaken, skip, delete or add continue-on-error/|| true to any workflow or script. Any task that edits scripts/*.sh or .github/workflows/* is human_gate true; stop for owner approval before pushing.",
+    "TEST TOTALS PROTOCOL: a PR that adds or removes @Test methods changes exactly three places together: the expected dict in .github/workflows/wp-2-build-gates.yml, the required literal string in scripts/check-test-integrity.sh, and SOURCE-OF-TRUTH §4.1. Baseline is 138 JVM and 46 instrumented @Test annotations. Never delete a test or add @Ignore.",
+    "LEDGER PROTOCOL: PROJECT_LEDGER.md is append-only and the gate (scripts/check-ledger-updated.sh) enforces it byte-for-byte. The preamble (everything before the first line matching ^YYYY-MM-DD — ) and every older entry must be unchanged. Insert one new newest entry directly above the previous newest entry, by line number (head/cat/tail), never by hand-editing. One entry per PR listing every task id. Production Kotlin changes require this entry in the same push. Avoid the literal string 'WP-2' in entries; say 'build-gates workflow'. Use the template under ledger_entry_template.",
+    "NEVER DELETE ON SEARCH EVIDENCE: UNKNOWN means keep. Do not delete files, classes, drawer items or capabilities because grep found no reference. Orphan classes BenchmarkResult, PermissionStatus and ThreatSource stay until the owner classifies them.",
+    "ONBOARDING GUARD IS A SECURITY CONTROL: the drawer's navigateToDrawerDestination returns early while onboarding is incomplete so consent cannot be bypassed. Never relax it, including to make logs easier to reach.",
+    "STARTUP RULE: Application.onCreate must not return before the required source rows exist, because Telecom can cold-start the process into the screening service with no Activity. Do not move seeding to an unawaited background coroutine. Only T-204 may redesign this, after the owner signs INV-016 and INV-017.",
+    "NO TIMING CLAIMS: never state that startup or screening is faster, slower or within budget without same-device before/after numbers supplied by the owner.",
+    "SECRETS: never print, paste, store or ask for keystores, signing keys, tokens or secrets. Never read keystore files. Do not touch the signalgate-dnc-mirror repository.",
+    "LEGAL TEXT: never write or edit EULA, privacy-policy or store-listing wording.",
+    "NO DECISIONS FOR THE OWNER: for tasks with agent_role prepare_only or owner_only, present options and evidence, then stop. Option lists are exhaustive; if none fits, stop and flag.",
+    "SEPARATION: keep this project's code, comments, docs and ledger entries free of references to any other project.",
+    "STOP CONDITIONS: stop and report, changing nothing further, if a required file is missing, a precondition in depends_on is unmet, a gate fails for an unexpected reason, acceptance needs a file outside allowed_files, a decision needs the owner, or you are unsure what a line does.",
+    "ONE TASK, ONE PR unless execution_order says tasks share a PR. Do not start a task whose depends_on is unmet. PHASE_R means T-001, T-004 and T-005 are done.",
+    "COMMIT SUBJECTS: a commit subject and PR title must name what the diff changes (history shows governance files changed under 'Hello/Goodbye' and upload-style subjects). Never use 'Add files via upload' or a default subject. A commit that touches a governance file (contract, ledger, plan, README) names that file in its subject. Paste `git diff --stat` into the PR and check it against the subject before asking for review.",
+    "PRE-PLAY TRIPWIRE: never edit, weaken or bypass the guard at the end of android/app/build.gradle, never tick a box in PRE-PLAY-CHECKLIST.md, and never change an applicationId. Those belong to the owner (decision D12; checklist item 1).",
+    "EX-06 DEBUG EXCEPTION: never delete the marked debug line in logic/CallScreeningEngine.kt, never add another '// EX-06' marker, and never edit drift Rule 9 or the Gradle tripwire. The owner removes it before release (PRE-PLAY-CHECKLIST.md item 2).",
+    "CITATION: every commit message, PR description and ledger entry carries a line of the form 'CONTRACT-v2 §<section> / SEC-L<layer> / INV-<number>' (Architecture-Contract.md §0.4)."
+  ],
+  "ledger_entry_template": [
+    "YYYY-MM-DD — <title naming the task ids>",
+    "Who: <entity>; applied by the owner.",
+    "What: <facts only, with [CODE]/[RUN:id]/[UNVERIFIED] tags>",
+    "Files touched: <exact list from git diff --name-only>",
+    "Layers touched: <...>",
+    "Contract consulted: yes — <INV ids and ledger entries re-read>",
+    "Validation: <commands actually run with results; use sandbox-only, CI pending, no device run as true>",
+    "Status: Ready for commit/push. Do not mark closed until mandatory CI passes.",
+    "Follow-up needed: <numbered>",
+    "Signature: <entity> — <date>",
+    "--- End of ledger entry ---"
+  ],
+  "report_format": {
+    "per_task": [
+      "task id and PR link",
+      "git diff --stat and --name-only output",
+      "commands run and their output (trimmed to the relevant lines)",
+      "acceptance criteria, each marked MET with evidence tag or NOT MET or BLOCKED",
+      "observations: anything noticed outside scope (not implemented)",
+      "what you could not check"
+    ],
+    "never": [
+      "claiming CI or device results without a run id",
+      "summarising a failure as success",
+      "omitting a failed command"
+    ]
+  },
+  "execution_order": [
+    "0. T-000 (verify patch-01 and its CI run), T-305a, T-401, T-414 and T-418 (read-only evidence) may run immediately.",
+    "A. Governance record, one PR: T-001, T-004 (includes T-002 and T-411). Then T-005 as a separate PR for the owner to sign and merge.",
+    "A2. T-003 (governance-integrity gate) after T-005, owner approves workflow edits.",
+    "B. After PHASE_R, independent small PRs in this order: T-102, T-101, T-901, T-106a, T-105, T-106b, T-109, T-108. T-103 waits for the owner's A/B choice.",
+    "C. Evidence: owner runs T-202 on a physical phone with patch-01 build; owner decides D15 (T-203) and whether T-111 proceeds.",
+    "D. Startup redesign, only after INV-016/015 are signed: T-201, T-204, T-205, T-206, T-207, T-208, T-208b, then T-209.",
+    "E. Trust and release readiness: T-302a and T-302b (decision D17 made), T-303, T-405 then T-107, T-402, T-403, T-404, T-406, T-408, T-409, T-410, T-412, T-413, T-905.",
+    "F. Release gates RC-01..RC-17 in PULSE-BUILD-PLAN.md section 12.2 are checked last, each with a run id or device record.",
+    "G. Sign-off status: until signoff-01 is committed to the ledger, treat D-RT and the contract adoption as not yet recorded; T-001 may still proceed because it is read-only history export into new files."
+  ],
+  "execution_order_notes": "Keep each PR small. The owner reviews and merges. If two tasks touch the same file, do them in separate PRs in the listed order. Do not parallelise tasks that touch MainApplication.kt, SignalGateCallScreeningService.kt, AppModule.kt, the ledger or the test-total files.",
+  "tasks": [
+    {
+      "id": "T-000",
+      "title": "Verify patch-01 landed and CI result",
+      "status": "ready",
+      "agent_role": "verify_only",
+      "depends_on": [],
+      "summary": "The owner applies patch-01 (restores AppLogCapture.install() in debug builds, adds a ledger entry). Verify only; change nothing.",
+      "required_review": [
+        "android/app/src/main/java/com/signalgate/pulse/MainApplication.kt",
+        "android/app/src/main/java/com/signalgate/pulse/diagnostics/AppDiagnosticsTree.kt",
+        "PROJECT_LEDGER.md"
+      ],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Any file change.",
+        "Claiming CI passed without a run id."
+      ],
+      "acceptance_criteria": [
+        "MainApplication.kt calls AppLogCapture.install() exactly once, inside the BuildConfig.DEBUG branch, and no longer plants Timber.DebugTree() there.",
+        "The newest ledger entry is dated 2026-11-04 and titled 'Restore AppLogCapture.install() in MainApplication (debug builds only)'.",
+        "Report the GitHub Actions run id and conclusion for the commit, or state UNVERIFIED."
+      ],
+      "human_gate": false,
+      "ledger_entry_required": false
+    },
+    {
+      "id": "T-001",
+      "title": "Restore pre-rollover governance files into docs/archive/ (new files only)",
+      "status": "ready",
+      "agent_role": "implement",
+      "depends_on": [
+        "T-000"
+      ],
+      "summary": "Three commits (efb5c64, c9b5b86, 20748ce) cut the ledger (1473->81 lines), security plan (582->22), README (239->17) and rewrote the contract (189->356). The originals live at fda4c83. Export them byte-for-byte as NEW archive files. Do not edit the live files.",
+      "required_review": [
+        "git show fda4c83:PROJECT_LEDGER.md (skim structure)",
+        "docs/audit/ (directory listing)",
+        "scripts/check-architecture-drift.sh (confirm docs/ is out of scope)"
+      ],
+      "allowed_files": [
+        "NEW:docs/archive/fda4c83_PROJECT_LEDGER.md",
+        "NEW:docs/archive/fda4c83_SECURITY-DEVOPS-BUILD-PLAN.md",
+        "NEW:docs/archive/fda4c83_README.md",
+        "NEW:docs/archive/fda4c83_Architecture-Contract-v4.md",
+        "NEW:docs/archive/fda4c83_Source-Of-Truth.md",
+        "NEW:docs/archive/README.md",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Editing archived text, even typos or formatting.",
+        "Modifying, renaming or deleting any live governance file.",
+        "Marking any archived requirement 'retired'. Retirement needs the owner's acknowledgement (D3).",
+        "Merging or touching branches docs/authoritative-source-of-truth-rev6 and docs/authoritative-source-of-truth-rev6-pr."
+      ],
+      "acceptance_criteria": [
+        "Each archive file's sha256 equals the sha256 of `git show fda4c83:<path>` (paste both hashes).",
+        "docs/archive/README.md states: archived for history, not authoritative, source commit fda4c83, and lists the five files with line counts (1473, 582, 239, 189, and the Source-Of-Truth.md count).",
+        "bash scripts/check-architecture-drift.sh exits 0.",
+        "One appended ledger entry per the ledger protocol."
+      ],
+      "human_gate": false,
+      "ledger_entry_required": true,
+      "note": "The owner applies this with install-phase-r.sh (Phase R bundle). If verify-phase-r.sh shows it PASS, mark it done and skip it."
+    },
+    {
+      "id": "T-004",
+      "title": "Governance record: decisions and corrections (ledger-only change)",
+      "status": "ready",
+      "agent_role": "implement",
+      "depends_on": [
+        "T-001"
+      ],
+      "summary": "One appended ledger entry that (a) records decision D14: plan and ledger stay separate and sign-offs are appended ledger entries (this is also T-002); (b) declares the frozen preamble 'Open Items' and 'Current State' historical, with live status in PULSE-BUILD-PLAN.md; (c) corrects the unsigned 2026-09-28 note and the stray '55' line (this is also T-411) without editing them. No preamble or old-entry edits are allowed by the ledger gate. The owner has decided D3-LEDGER: the 2026-10-25 cut is accepted as a reset and the old ledger is archived (T-001); say so in the entry and do not attempt to rebuild old entries into the live ledger.",
+      "required_review": [
+        "PROJECT_LEDGER.md",
+        "scripts/check-ledger-updated.sh",
+        "docs/archive/ files from T-001 for the 2026-09-28 entry text"
+      ],
+      "allowed_files": [
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Editing the ledger preamble or any existing entry (the gate fails on any change).",
+        "Putting the literal string 'WP-2' in the entry unless all the gate's required qualifiers are included; say 'build-gates workflow' instead."
+      ],
+      "acceptance_criteria": [
+        "After committing to a scratch branch, bash scripts/check-ledger-updated.sh <base-ref> prints the append-only success line.",
+        "Entry cites the owner's decision (D14 = separate) and the date it was given."
+      ],
+      "human_gate": false,
+      "ledger_entry_required": true,
+      "owner_input_needed": "Owner confirms the D14 wording before the push.",
+      "note": "The owner applies this with install-phase-r.sh (Phase R bundle). If verify-phase-r.sh shows it PASS, mark it done and skip it."
+    },
+    {
+      "id": "T-003",
+      "title": "Governance-integrity check script",
+      "status": "blocked_on_owner",
+      "agent_role": "implement",
+      "depends_on": [
+        "T-005"
+      ],
+      "summary": "The script now exists: scripts/check-governance-refs.sh (INV references must resolve; governance files may not shrink more than 20% without a ledger entry naming them), installed by install-phase-r.sh and tested against seeded failures. REMAINING: wire it into pulse-ci.yml and the build-gates workflow, starting with --warn-only, and add its name to the required strings in scripts/check-test-integrity.sh. Original description: New scripts/check-governance-refs.sh: fail when a cited 'Contract section', 'INV-NNN' or task id does not resolve in the adopted contract/plan, or when a governance .md loses more than 20% of its lines without a ledger entry. References inside the frozen ledger preamble and archived files are historical and must be ignored.",
+      "required_review": [
+        "scripts/check-ledger-updated.sh",
+        "scripts/check-test-integrity.sh",
+        ".github/workflows/pulse-ci.yml",
+        ".github/workflows/wp-2-build-gates.yml",
+        "Architecture-Contract.md (after T-005)"
+      ],
+      "allowed_files": [
+        "NEW:scripts/check-governance-refs.sh",
+        ".github/workflows/pulse-ci.yml",
+        ".github/workflows/wp-2-build-gates.yml",
+        "scripts/check-test-integrity.sh",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Relaxing any existing gate to make the new one pass."
+      ],
+      "acceptance_criteria": [
+        "Exits 0 on the adopted tree and non-zero on a deliberately seeded failure (show both outputs from a scratch branch).",
+        "check-test-integrity.sh still requires the gate step so it cannot be deleted silently.",
+        "No existing assertion in either script is weakened."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true,
+      "owner_input_needed": "Owner approves any workflow or script edit."
+    },
+    {
+      "id": "T-005",
+      "title": "Adopt Contract v2.1, Source of Truth B1, Build Plan; archive the old audit snapshot",
+      "status": "blocked_on_owner",
+      "agent_role": "prepare_then_owner_merges",
+      "depends_on": [
+        "T-001",
+        "T-004"
+      ],
+      "summary": "Prepare a PR only; the owner signs and merges. Inputs supplied by the owner: Architecture-Contract.md (v2.1), Source-Of-Truth.md (rev B2), PULSE-BUILD-PLAN.md, PULSE-BRANCH40-FINDINGS.md.",
+      "required_review": [
+        "README.md",
+        "Source-Of-Truth.md",
+        "Architecture-Contract.md",
+        "PROJECT_LEDGER.md",
+        "scripts/check-architecture-drift.sh (Rule 0 reads README)"
+      ],
+      "allowed_files": [
+        "Architecture-Contract.md",
+        "Source-Of-Truth.md",
+        "README.md",
+        "NEW:PULSE-BUILD-PLAN.md",
+        "NEW:docs/audit/PULSE-BRANCH40-FINDINGS.md",
+        "docs/audit/SOURCE_OF_TRUTH_2026-10-25.md (via git mv of 'SignalGatePulseAudit_20261025_SOURCE_OF_TRUTH (1).md')",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Editing the text of the supplied deliverables (copy them verbatim).",
+        "Merging or deleting the rev6 branches.",
+        "Editing the frozen ledger preamble (it will keep naming the old audit filename; the appended entry records the move)."
+      ],
+      "acceptance_criteria": [
+        "Contract v2.1 replaces Architecture-Contract.md verbatim; Source-Of-Truth.md (rev B2) replaces Source-Of-Truth.md verbatim.",
+        "README points to the contract, source of truth and plan with correct filenames and states the precedence order in one sentence.",
+        "bash scripts/check-architecture-drift.sh exits 0 and the ledger gate passes on a scratch branch.",
+        "The PR description lists owner signature lines for adoption."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true,
+      "owner_input_needed": "Owner signs Contract v2.1 adoption (signature block in the contract). Nothing merges before that.",
+      "note": "The owner applies this with install-phase-r.sh (Phase R bundle). If verify-phase-r.sh shows it PASS, mark it done and skip it."
+    },
+    {
+      "id": "T-101",
+      "title": "Remove BlocklistRepository (scope corrected)",
+      "status": "blocked_on_task",
+      "agent_role": "implement",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "Migrate PendingCardViewModel, BlockedNumbersViewModel and ContactsViewModel onto SecurityRuleRepository, remove the Koin binding, then delete BlocklistRepository.kt last. Two tests also reference it and must be updated: KoinModuleTest (JVM) and GrayZoneReviewabilityTest (instrumented).",
+      "required_review": [
+        "android/app/src/main/java/com/signalgate/pulse/database/repositories/BlocklistRepository.kt",
+        "android/app/src/main/java/com/signalgate/pulse/logic/SecurityRuleRepository.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/digest/PendingCardViewModel.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/BlockedNumbersViewModel.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/viewmodels/ContactsViewModel.kt",
+        "android/app/src/main/java/com/signalgate/pulse/di/AppModule.kt",
+        "android/app/src/test/kotlin/com/signalgate/pulse/di/KoinModuleTest.kt",
+        "android/app/src/androidTest/kotlin/com/signalgate/pulse/GrayZoneReviewabilityTest.kt",
+        "scripts/check-architecture-drift.sh",
+        "scripts/check-test-integrity.sh"
+      ],
+      "allowed_files": [
+        "android/app/src/main/java/com/signalgate/pulse/ui/digest/PendingCardViewModel.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/BlockedNumbersViewModel.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/viewmodels/ContactsViewModel.kt",
+        "android/app/src/main/java/com/signalgate/pulse/di/AppModule.kt",
+        "android/app/src/main/java/com/signalgate/pulse/database/repositories/BlocklistRepository.kt",
+        "android/app/src/test/kotlin/com/signalgate/pulse/di/KoinModuleTest.kt",
+        "android/app/src/androidTest/kotlin/com/signalgate/pulse/GrayZoneReviewabilityTest.kt",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Changing SecurityRuleRepository behavior.",
+        "Deleting or @Ignore-ing any test; lowering the @Test count.",
+        "Editing the stale BlocklistRepository comments in MainApplication.kt (T-208 owns that)."
+      ],
+      "acceptance_criteria": [
+        "grep -rn BlocklistRepository android/app/src returns no production code references (comments in MainApplication.kt allowed until T-208).",
+        "@Test counts unchanged: JVM 138, instrumented 46.",
+        "KoinModuleTest resolves the real graph without BlocklistRepository.",
+        "Required CI run id reported; instrumented result is CI-only."
+      ],
+      "human_gate": false,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-102",
+      "title": "Build-gate the Logcat viewer route and Settings trigger",
+      "status": "blocked_on_task",
+      "agent_role": "implement",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "Add BuildConfig.ENABLE_LOGCAT_SCREEN (true in debug, false in release) and guard the NavGraph route and the Settings entry. The screen currently returns early under !BuildConfig.DEBUG, leaving a blank reachable screen in release.",
+      "required_review": [
+        "android/app/build.gradle",
+        "android/app/src/main/java/com/signalgate/pulse/ui/navigation/NavGraph.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/screens/SettingsScreens.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/screens/LogcatViewerScreen.kt",
+        "android/app/src/test/kotlin/com/signalgate/pulse/ui/navigation/NavGraphRoutePolicyTest.kt",
+        "android/app/src/main/java/com/signalgate/pulse/MainActivity.kt"
+      ],
+      "allowed_files": [
+        "android/app/build.gradle",
+        "android/app/src/main/java/com/signalgate/pulse/ui/navigation/NavGraph.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/screens/SettingsScreens.kt",
+        "android/app/src/test/kotlin/com/signalgate/pulse/ui/navigation/NavGraphRoutePolicyTest.kt",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Relaxing the drawer guard that blocks navigation while onboarding is incomplete (it is the consent bypass protection).",
+        "Removing the viewer from debug builds."
+      ],
+      "acceptance_criteria": [
+        "Debug build still reaches the viewer after onboarding.",
+        "Release build has neither the route nor the Settings trigger (show the guarded code).",
+        "@Test count unchanged or higher with the totals protocol applied if tests are added."
+      ],
+      "human_gate": false,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-103",
+      "title": "Default-deny source deletion (unknown persisted type must not be deletable)",
+      "status": "blocked_on_owner",
+      "agent_role": "implement",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "NOTE: the KDoc in DataSourceRepository.kt documents that types outside MANUAL/FTC/FCC are deliberately deletable (future user-created sources); this is an owner decision, not a defect. If the owner chooses default-deny (option A): an unrecognized persisted type is refused by the repository and shows no Remove control. Today fromPersisted(type) returning null is treated as not-protected, so an unknown type can be deleted, and the UI shows Remove for it. Owner picks option A (allow-list of deletable types, everything else refused; recommended) or B before work starts.",
+      "required_review": [
+        "android/app/src/main/java/com/signalgate/pulse/database/repositories/DataSourceRepository.kt",
+        "android/app/src/main/java/com/signalgate/pulse/database/entities/DatabaseEntities.kt",
+        "android/app/src/main/java/com/signalgate/pulse/database/daos/DatabaseDAOs.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/screens/SourceRowControls.kt",
+        "android/app/src/test/kotlin/com/signalgate/pulse/database/repositories/DataSourceRepositoryDeletionTest.kt",
+        "android/app/src/test/kotlin/com/signalgate/pulse/database/repositories/DataSourceRepositoryPersistedDeletionTest.kt",
+        "android/app/src/test/kotlin/com/signalgate/pulse/ui/screens/SourcesViewModelDeletionTest.kt",
+        "android/app/src/androidTest/kotlin/com/signalgate/pulse/database/SourceDeletionCascadeTest.kt",
+        "android/app/src/test/kotlin/com/signalgate/pulse/ui/screens/SourceRowControlsTest.kt"
+      ],
+      "allowed_files": [
+        "android/app/src/main/java/com/signalgate/pulse/database/repositories/DataSourceRepository.kt",
+        "android/app/src/main/java/com/signalgate/pulse/database/entities/DatabaseEntities.kt",
+        "android/app/src/main/java/com/signalgate/pulse/database/daos/DatabaseDAOs.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/screens/SourceRowControls.kt",
+        "android/app/src/test/kotlin/com/signalgate/pulse/database/repositories/DataSourceRepositoryDeletionTest.kt",
+        "android/app/src/test/kotlin/com/signalgate/pulse/database/repositories/DataSourceRepositoryPersistedDeletionTest.kt",
+        "android/app/src/test/kotlin/com/signalgate/pulse/ui/screens/SourcesViewModelDeletionTest.kt",
+        "android/app/src/test/kotlin/com/signalgate/pulse/ui/screens/SourceRowControlsTest.kt",
+        "scripts/check-test-integrity.sh",
+        ".github/workflows/wp-2-build-gates.yml",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Changing the protected set (MANUAL, FTC, FCC).",
+        "Schema or migration changes."
+      ],
+      "acceptance_criteria": [
+        "A source row with an unrecognized persisted type is refused by the repository and shows no Remove control.",
+        "New tests prove it; existing deletion tests pass.",
+        "Totals protocol applied in the same PR: wp-2 expected dict, check-test-integrity.sh required string, SOURCE-OF-TRUTH §4.1."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true,
+      "owner_input_needed": "Owner chooses option A or B."
+    },
+    {
+      "id": "T-105",
+      "title": "Pin floating GitHub Actions and add a pin gate",
+      "status": "mostly_done_by_snapshot",
+      "agent_role": "implement",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "dependency-scan.yml uses three floating tags (lines 20, 35, 41). Pin each to a full commit SHA resolved from the real repository; add scripts/check-action-pins.sh and run it from pulse-ci.yml.",
+      "required_review": [
+        ".github/workflows/dependency-scan.yml",
+        ".github/workflows/pulse-ci.yml",
+        "scripts/check-test-integrity.sh"
+      ],
+      "allowed_files": [
+        ".github/workflows/dependency-scan.yml",
+        "NEW:scripts/check-action-pins.sh",
+        ".github/workflows/pulse-ci.yml",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Guessing or recalling a SHA. Resolve with `git ls-remote https://github.com/<owner>/<repo> refs/tags/<tag> refs/tags/<tag>^{}` and use the dereferenced commit for annotated tags.",
+        "Changing any step logic, only the `uses:` references and the new gate."
+      ],
+      "acceptance_criteria": [
+        "Every `uses:` in .github/workflows is either a 40-hex SHA or a local path.",
+        "The gate fails on a seeded floating tag (show output from a scratch branch).",
+        "Each SHA is paired with a trailing comment naming the tag."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true,
+      "note": "Pins landed in S2.6 (snapshot 1b38a22). The gate that keeps them pinned is not built; keep only that part if wanted."
+    },
+    {
+      "id": "T-106a",
+      "title": "Remove unused navigation-fragment-ktx and navigation-ui-ktx",
+      "status": "blocked_on_task",
+      "agent_role": "implement",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "Both dependencies are present in app/build.gradle; Compose navigation does not need them. Confirm no import of androidx.navigation.fragment or androidx.navigation.ui first.",
+      "required_review": [
+        "android/app/build.gradle",
+        "grep -rn 'androidx.navigation' android/app/src"
+      ],
+      "allowed_files": [
+        "android/app/build.gradle",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Removing navigation-compose or any other dependency."
+      ],
+      "acceptance_criteria": [
+        "No source file imports the removed artifacts.",
+        "Debug and release assemble in CI (run id)."
+      ],
+      "human_gate": false,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-106b",
+      "title": "Drift script Pass 2: DAO field-accessor scan",
+      "status": "blocked_on_task",
+      "agent_role": "implement",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "Append a second pass to scripts/check-architecture-drift.sh that flags DAO accessor calls on the database object (names read from SignalGateDatabase) outside the files the contract allows. Field accessors only. Method-name scanning is NOT part of this task (open decision D19).",
+      "required_review": [
+        "scripts/check-architecture-drift.sh",
+        "android/app/src/main/java/com/signalgate/pulse/database/SignalGateDatabase.kt",
+        "Architecture-Contract.md (layer rules)"
+      ],
+      "allowed_files": [
+        "scripts/check-architecture-drift.sh",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Loosening any existing rule or allow-list entry.",
+        "Adding method-name allow-lists."
+      ],
+      "acceptance_criteria": [
+        "Exits 0 on the current tree with no false positive.",
+        "A seeded violation is caught (show output from a scratch branch)."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-109",
+      "title": "Real-engine screening timeout test",
+      "status": "blocked_on_task",
+      "agent_role": "implement",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "Add a test that drives the real CallScreeningEngine path through the 3,500 ms timeout and proves exactly one SECURITY_FAILURE response and no normal response. Update the test totals everywhere in the same PR.",
+      "required_review": [
+        "android/app/src/test/kotlin/com/signalgate/pulse/ScreeningServiceDeadlineTest.kt",
+        "android/app/src/test/kotlin/com/signalgate/pulse/ScreeningServiceEdgeExecutionTest.kt",
+        "android/app/src/test/kotlin/com/signalgate/pulse/ScreeningServiceCallResponseMappingTest.kt",
+        "android/app/src/main/java/com/signalgate/pulse/SignalGateCallScreeningService.kt",
+        "android/app/src/main/java/com/signalgate/pulse/logic/CallScreeningEngine.kt",
+        ".github/workflows/wp-2-build-gates.yml",
+        "scripts/check-test-integrity.sh"
+      ],
+      "allowed_files": [
+        "android/app/src/test/kotlin/com/signalgate/pulse/ScreeningServiceDeadlineTest.kt",
+        ".github/workflows/wp-2-build-gates.yml",
+        "scripts/check-test-integrity.sh",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Modifying production code.",
+        "Using the literal 'WP-2' in the ledger entry unless every required qualifier is present."
+      ],
+      "acceptance_criteria": [
+        "The new test fails if the timeout path answers twice or answers ALLOW.",
+        "Totals updated in all three places (wp-2 expected dict, check-test-integrity.sh required string, SOURCE-OF-TRUTH §4.1); the totals gate is green in CI (run id)."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-108",
+      "title": "Release checksum and SBOM",
+      "status": "blocked_on_task",
+      "agent_role": "implement",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "Produce a .sha256 and an SBOM beside the release APK in the existing release job; artifact name pulse-release-{sha}; retention at least 30 days. Signing must keep failing closed.",
+      "required_review": [
+        "android/build.gradle",
+        "android/app/build.gradle",
+        ".github/workflows/pulse-ci.yml"
+      ],
+      "allowed_files": [
+        "android/build.gradle",
+        "android/app/build.gradle",
+        ".github/workflows/pulse-ci.yml",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Printing or storing signing secrets.",
+        "Adding any fallback to debug signing."
+      ],
+      "acceptance_criteria": [
+        "Artifact contains the APK, its .sha256 and the SBOM.",
+        "Release job still fails when signing secrets are absent."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-110",
+      "title": "Number-in-log handling (OWNER DECISION FIRST)",
+      "status": "done_by_installer",
+      "agent_role": "none",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "Retired by owner decision D18 (2026-11): the caller number in the debug log is a recorded exception (EX-06), not a defect. No code change.",
+      "required_review": [
+        "android/app/src/main/java/com/signalgate/pulse/logic/CallScreeningEngine.kt",
+        "PROJECT_LEDGER.md",
+        "docs/archive/fda4c83_PROJECT_LEDGER.md (2026-10-06 entry)"
+      ],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Any code change before D18 is decided."
+      ],
+      "acceptance_criteria": [
+        "Report the exact line, the 2026-10-06 authorization text, and whether CI/crash-diagnostic artifacts could retain debug logs."
+      ],
+      "human_gate": false,
+      "ledger_entry_required": false,
+      "note": "Implemented as exception EX-06 by the Phase R installer (D18 final)."
+    },
+    {
+      "id": "T-111",
+      "title": "Interim startup safety: remove the 2000 ms DB-init timeout wrapper",
+      "status": "blocked_on_owner",
+      "agent_role": "implement",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "Commit 27dc736 added withTimeoutOrNull(2000) around the blocking DB/Keystore/seed block. It cannot interrupt the blocking call, can cancel seeding on a slow first launch, and sets readiness on timeout. Remove only the wrapper and restore blocking behavior; keep the documentation. Do not touch the exception path (T-204 owns it). Owner decides after first-run numbers exist.",
+      "required_review": [
+        "android/app/src/main/java/com/signalgate/pulse/MainApplication.kt",
+        "android/app/src/main/java/com/signalgate/pulse/di/AppModule.kt",
+        "android/app/src/main/java/com/signalgate/pulse/database/DatabaseInitializer.kt",
+        "android/app/src/main/java/com/signalgate/pulse/StartupDiagnostics.kt",
+        "PROJECT_LEDGER.md",
+        "docs/archive/fda4c83_PROJECT_LEDGER.md (2026-08-22, 2026-09-10, 2026-09-26 startup entries)"
+      ],
+      "allowed_files": [
+        "android/app/src/main/java/com/signalgate/pulse/MainApplication.kt",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "git revert (it would drop the useful documentation).",
+        "Changing the exception path, seeding logic, Koin order or the 3,500 ms decision budget.",
+        "Any timing-improvement claim without same-device before/after evidence."
+      ],
+      "acceptance_criteria": [
+        "No withTimeoutOrNull or DATABASE_INIT_BUDGET_MS remains; the class documentation records why it was removed and keeps the 5,500 ms arithmetic note.",
+        "DATABASE_INIT_END is marked only after successful init (decide with owner; state which).",
+        "Kotlin output checks pass and drift Rule 5 passes."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true,
+      "owner_input_needed": "Owner supplies first-run STARTUP_CHECKPOINT numbers from a physical device (T-202) and approves removal."
+    },
+    {
+      "id": "T-201",
+      "title": "Inventory every DB-dependent ingress point",
+      "status": "blocked_on_task",
+      "agent_role": "verify_only",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "Read each in full and list what it touches before the database is ready: MainActivity/NavGraph (koinViewModel), the screening service injects, CallActionReceiver, CommunitySyncWorker, SyncBootReceiver, PhoneStateReceiver.",
+      "required_review": [
+        "android/app/src/main/java/com/signalgate/pulse/MainActivity.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/navigation/NavGraph.kt",
+        "android/app/src/main/java/com/signalgate/pulse/SignalGateCallScreeningService.kt",
+        "android/app/src/main/java/com/signalgate/pulse/CallActionReceiver.kt",
+        "android/app/src/main/java/com/signalgate/pulse/workers/CommunitySyncWorker.kt",
+        "android/app/src/main/java/com/signalgate/pulse/PhoneStateReceiver.kt",
+        "android/app/src/main/java/com/signalgate/pulse/di/AppModule.kt"
+      ],
+      "allowed_files": [
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Code changes."
+      ],
+      "acceptance_criteria": [
+        "A table: component, injected bindings, first DB access, what happens if the DB is not ready.",
+        "Marked [CODE] only for what was read."
+      ],
+      "human_gate": false,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-202",
+      "title": "Real-device cold-start measurement",
+      "status": "blocked_on_owner",
+      "agent_role": "prepare_only",
+      "depends_on": [
+        "T-000"
+      ],
+      "summary": "Owner-only. Prepare the checklist; do not invent numbers. Requires a debug build that includes patch-01 so the in-app buffer holds first-run lines. Fresh install (uninstall first), three runs, record Keystore derivation, DB open, seed, first Koin resolution and first Telecom response using the existing STARTUP_CHECKPOINT markers. Note DATABASE_INIT_END also fires on timeout/failure.",
+      "required_review": [],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Fabricating or estimating device numbers."
+      ],
+      "acceptance_criteria": [
+        "A one-page checklist and a table template for the owner."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": false
+    },
+    {
+      "id": "T-203",
+      "title": "Decide startup/decision deadline budgets (D15)",
+      "status": "blocked_on_owner",
+      "agent_role": "prepare_only",
+      "depends_on": [
+        "T-202"
+      ],
+      "summary": "From T-202 numbers: choose bootstrap budget B and decision budget D with B + D + overhead + margin < 5,000 ms. Manus prepares options and arithmetic only.",
+      "required_review": [],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Choosing the numbers."
+      ],
+      "acceptance_criteria": [
+        "Options table with margins computed from the owner's measurements."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": false
+    },
+    {
+      "id": "T-204",
+      "title": "Bootstrap coordinator with atomic seed",
+      "status": "blocked_on_owner",
+      "agent_role": "implement",
+      "depends_on": [
+        "T-203",
+        "T-111",
+        "PHASE_R"
+      ],
+      "summary": "New coordinator with states NotStarted, Initializing, Ready, Failed owning secure-DB open, migration, Keystore work and the required seed. Seed and verification in ONE Room transaction. Remove runBlocking and the timeout from MainApplication. AppReadiness becomes a projection of coordinator state and is never set in a catch or timeout path. A generic failure never regenerates keys or wipes data; only KeystoreInvalidatedException resets (unchanged).",
+      "required_review": [
+        "android/app/src/main/java/com/signalgate/pulse/MainApplication.kt",
+        "android/app/src/main/java/com/signalgate/pulse/di/AppModule.kt",
+        "android/app/src/main/java/com/signalgate/pulse/database/DatabaseInitializer.kt",
+        "android/app/src/main/java/com/signalgate/pulse/database/SecureDatabase.kt",
+        "android/app/src/main/java/com/signalgate/pulse/security/SecurityUtils.kt",
+        "android/app/src/main/java/com/signalgate/pulse/SignalGateCallScreeningService.kt",
+        "Architecture-Contract.md (INV-003, INV-011..INV-013, INV-018, INV-019)",
+        "android/app/src/main/java/com/signalgate/pulse/StartupDiagnostics.kt",
+        "scripts/check-architecture-drift.sh"
+      ],
+      "allowed_files": [
+        "NEW:android/app/src/main/java/com/signalgate/pulse/startup/DatabaseBootstrapCoordinator.kt",
+        "android/app/src/main/java/com/signalgate/pulse/MainApplication.kt",
+        "android/app/src/main/java/com/signalgate/pulse/di/AppModule.kt",
+        "android/app/src/main/java/com/signalgate/pulse/database/DatabaseInitializer.kt",
+        "android/app/src/main/java/com/signalgate/pulse/database/SecureDatabase.kt",
+        "android/app/src/main/java/com/signalgate/pulse/security/SecurityUtils.kt",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Changing Keystore reset semantics.",
+        "Letting any DB-backed component run before Ready.",
+        "Moving seeding to an unawaited background coroutine."
+      ],
+      "acceptance_criteria": [
+        "No runBlocking in MainApplication; drift Rule 5 passes.",
+        "Seed atomicity test: rollback leaves no partial rows; idempotent re-run keeps ids.",
+        "Failure keeps encrypted data and wrapped secrets."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true,
+      "owner_input_needed": "Owner signs INV-016 and INV-017 in Contract v2.1 and supplies D15 budgets."
+    },
+    {
+      "id": "T-205",
+      "title": "UI gate: mount NavGraph only on Ready",
+      "status": "blocked_on_task",
+      "agent_role": "implement",
+      "depends_on": [
+        "T-204"
+      ],
+      "summary": "Non-DB loading surface and retry on Failed; preserve onboarding, consent, saved state and signalgate://digest links that arrive during init. Keep the drawer guard that blocks navigation during onboarding.",
+      "required_review": [
+        "android/app/src/main/java/com/signalgate/pulse/MainActivity.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/navigation/NavGraph.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/onboarding/OnboardingViewModel.kt",
+        "T-201 inventory"
+      ],
+      "allowed_files": [
+        "android/app/src/main/java/com/signalgate/pulse/MainActivity.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/navigation/NavGraph.kt",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Weakening the onboarding/consent guard."
+      ],
+      "acceptance_criteria": [
+        "A fake pending coordinator proves zero DB-backed Koin resolution before Ready."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-206",
+      "title": "Screening service: one shared deadline including dependency resolution",
+      "status": "blocked_on_task",
+      "agent_role": "implement",
+      "depends_on": [
+        "T-204"
+      ],
+      "summary": "Resolve dependencies INSIDE the timed region; deadline from D15; response before persistence; exactly one response in six cases (malformed handle, bootstrap failure, readiness timeout, dependency failure, engine failure, success). SECURITY_FAILURE stays ring-through per INV-003/011.",
+      "required_review": [
+        "android/app/src/main/java/com/signalgate/pulse/MainApplication.kt",
+        "android/app/src/main/java/com/signalgate/pulse/di/AppModule.kt",
+        "android/app/src/main/java/com/signalgate/pulse/database/DatabaseInitializer.kt",
+        "android/app/src/main/java/com/signalgate/pulse/database/SecureDatabase.kt",
+        "android/app/src/main/java/com/signalgate/pulse/security/SecurityUtils.kt",
+        "android/app/src/main/java/com/signalgate/pulse/SignalGateCallScreeningService.kt",
+        "Architecture-Contract.md (INV-003, INV-011..INV-013, INV-018, INV-019)",
+        "android/app/src/test/kotlin/com/signalgate/pulse/ScreeningServiceDeadlineTest.kt",
+        "android/app/src/test/kotlin/com/signalgate/pulse/ScreeningServiceEdgeExecutionTest.kt",
+        "CONTRACT-CLAUSE-SECURITY-FAILURE.md"
+      ],
+      "allowed_files": [
+        "android/app/src/main/java/com/signalgate/pulse/SignalGateCallScreeningService.kt",
+        "android/app/src/main/java/com/signalgate/pulse/logic/CallScreeningEngine.kt",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Changing the response mapping for ALLOW, SCREEN, BLOCK or SECURITY_FAILURE.",
+        "Persisting before responding."
+      ],
+      "acceptance_criteria": [
+        "One-response tests green for all six cases."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-207",
+      "title": "Gate CallActionReceiver and CommunitySyncWorker on Ready",
+      "status": "blocked_on_task",
+      "agent_role": "implement",
+      "depends_on": [
+        "T-204"
+      ],
+      "summary": "Receiver uses goAsync, bounded, failure means no mutation. Worker returns documented retry results with no busy loop.",
+      "required_review": [
+        "android/app/src/main/java/com/signalgate/pulse/CallActionReceiver.kt",
+        "android/app/src/main/java/com/signalgate/pulse/workers/CommunitySyncWorker.kt"
+      ],
+      "allowed_files": [
+        "android/app/src/main/java/com/signalgate/pulse/CallActionReceiver.kt",
+        "android/app/src/main/java/com/signalgate/pulse/workers/CommunitySyncWorker.kt",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead."
+      ],
+      "acceptance_criteria": [
+        "No DB access before Ready; worker retry tested."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-208",
+      "title": "Tests, comment cleanup, replace the trivial StartupTimingTest assertion",
+      "status": "blocked_on_task",
+      "agent_role": "implement",
+      "depends_on": [
+        "T-204",
+        "T-205",
+        "T-206",
+        "T-207"
+      ],
+      "summary": "Coordinator tests (single-flight, shared result, no false Ready, cancellation), seed atomicity, UI states, screening, receiver and worker. Replace StartupTimingTest's always-true assertion (do not keep both). Rewrite stale comments that cite 'Contract §2 BINDING' or call BlocklistRepository the first binding so they cite INV-016.",
+      "required_review": [
+        "android/app/src/androidTest/kotlin/com/signalgate/pulse/StartupTimingTest.kt",
+        "android/app/src/main/java/com/signalgate/pulse/StartupDiagnostics.kt",
+        "android/app/src/main/java/com/signalgate/pulse/MainApplication.kt",
+        "android/app/src/main/java/com/signalgate/pulse/di/AppModule.kt",
+        ".github/workflows/wp-2-build-gates.yml",
+        "scripts/check-test-integrity.sh"
+      ],
+      "allowed_files": [
+        "NEW:android/app/src/test/kotlin/com/signalgate/pulse/startup/",
+        "android/app/src/androidTest/kotlin/com/signalgate/pulse/StartupTimingTest.kt",
+        "android/app/src/main/java/com/signalgate/pulse/StartupDiagnostics.kt",
+        "android/app/src/main/java/com/signalgate/pulse/MainApplication.kt",
+        "android/app/src/main/java/com/signalgate/pulse/di/AppModule.kt",
+        ".github/workflows/wp-2-build-gates.yml",
+        "scripts/check-test-integrity.sh",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead."
+      ],
+      "acceptance_criteria": [
+        "Totals protocol applied in one PR.",
+        "Targeted JVM and instrumented suites green in CI (run ids)."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-208b",
+      "title": "Test: cancelling serviceScope mid-persist still completes the audit write",
+      "status": "blocked_on_task",
+      "agent_role": "implement",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "Gap named in the 2026-09-26 ledger entry: no test cancels the service scope while persistence runs. Add one; it must fail if the NonCancellable shield is removed.",
+      "required_review": [
+        "android/app/src/main/java/com/signalgate/pulse/SignalGateCallScreeningService.kt",
+        "android/app/src/test/kotlin/com/signalgate/pulse/ScreeningServiceEdgeExecutionTest.kt",
+        ".github/workflows/wp-2-build-gates.yml",
+        "scripts/check-test-integrity.sh"
+      ],
+      "allowed_files": [
+        "NEW:android/app/src/test/kotlin/com/signalgate/pulse/ScreeningServicePersistCancellationTest.kt",
+        ".github/workflows/wp-2-build-gates.yml",
+        "scripts/check-test-integrity.sh",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Production code changes."
+      ],
+      "acceptance_criteria": [
+        "Mutation check: removing NonCancellable in a scratch copy makes the test fail (show output).",
+        "Totals protocol applied."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-209",
+      "title": "Run required workflows on the final commit and compare same-device before/after",
+      "status": "blocked_on_owner",
+      "agent_role": "verify_only",
+      "depends_on": [
+        "T-208"
+      ],
+      "summary": "Collect run ids and the owner's device numbers. State 'physical validation pending' when no device evidence exists.",
+      "required_review": [],
+      "allowed_files": [
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Claiming pass without run ids."
+      ],
+      "acceptance_criteria": [
+        "Table of workflow, run id, conclusion."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-305a",
+      "title": "Measure FCC download sizes (read-only network evidence)",
+      "status": "ready",
+      "agent_role": "verify_only",
+      "depends_on": [],
+      "summary": "NOTE (2026-11): D17 deferred FCC from v1.0, so this no longer gates a decision; it informs a later release. Ledger 2026-09-26 recorded the FCC snapshot being rejected at the 25 MiB validator limit. Measure what the two configured URLs actually return so the owner can decide D17. Read-only GETs; never commit downloaded data.",
+      "required_review": [
+        "android/app/src/main/java/com/signalgate/pulse/logic/ReliableSourceManager.kt",
+        "android/app/src/main/java/com/signalgate/pulse/data/security/SnapshotSanityValidator.kt"
+      ],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Committing downloaded data.",
+        "Downloading more than 60 MiB per URL (use --max-filesize).",
+        "Any repo change."
+      ],
+      "acceptance_criteria": [
+        "For the primary and fallback FCC URLs: HTTP status, Content-Length or bytes received up to the cap, row count if parsed from a capped sample, and whether the 25 MiB limit is exceeded."
+      ],
+      "human_gate": false,
+      "ledger_entry_required": false
+    },
+    {
+      "id": "T-301",
+      "title": "Decide FCC and FTC-fallback trust (D17)",
+      "status": "done_by_owner_decision",
+      "agent_role": "prepare_only",
+      "depends_on": [],
+      "summary": "Decided D17 (2026-11): defer FCC from v1.0 and remove the FTC fallback. Implementation is T-302a and T-302b.",
+      "required_review": [],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Choosing for the owner."
+      ],
+      "acceptance_criteria": [
+        "Options table citing T-305a numbers and ReliableSourceManager.kt:355-358."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": false
+    },
+    {
+      "id": "T-302a",
+      "title": "Remove the unauthenticated FTC fallback",
+      "status": "blocked_on_task",
+      "agent_role": "implement",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "Decision D17. In ReliableSourceManager.FederalSource for FTC set fallbackUrls to an empty list and delete the now-unreachable unsigned FTC CSV path and the DIR-003 comment block that justifies it (keep a short comment recording the decision and the 2026-11 date). FTC then has exactly one path: the signed mirror JSON verified by ArtifactAuthenticityVerifier. Mirror-down behavior stays: failure is logged to sync history, last-known-good dataset stays active.",
+      "required_review": [
+        "android/app/src/main/java/com/signalgate/pulse/logic/ReliableSourceManager.kt",
+        "android/app/src/main/java/com/signalgate/pulse/data/security/ArtifactAuthenticityVerifier.kt",
+        "android/app/src/test/kotlin/com/signalgate/pulse/logic/ (every test that mentions fallbackUrls or the FTC CSV path)",
+        "Architecture-Contract.md (INV-002, INV-018)"
+      ],
+      "allowed_files": [
+        "android/app/src/main/java/com/signalgate/pulse/logic/ReliableSourceManager.kt",
+        "(existing ReliableSourceManager tests that assert the FTC fallback; list them in the PR before editing)",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Changing the pinned key or signature verification.",
+        "Touching FCC behavior (T-302b owns it).",
+        "Deleting a test; if an FTC-fallback test becomes meaningless, replace it with one asserting that no unsigned FTC path exists.",
+        "Adding any new network host."
+      ],
+      "acceptance_criteria": [
+        "No code path fetches FTC data other than the signed mirror (show the call graph).",
+        "A test proves an FTC mirror failure leaves the last-known-good dataset active and records the failure.",
+        "Totals protocol applied if test counts change."
+      ],
+      "human_gate": false,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-303",
+      "title": "Key rotation, revocation and mirror-repo threat model (design only)",
+      "status": "blocked_on_owner",
+      "agent_role": "prepare_only",
+      "depends_on": [],
+      "summary": "Design: key id in the manifest, two pinned keys, revocation path; threat model for the signalgate-dnc-mirror repository (branch protection, secret scope, who can run the signing workflow). Owner names the custodian (D13).",
+      "required_review": [],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Touching the mirror repository or its secrets.",
+        "Generating or handling any private key."
+      ],
+      "acceptance_criteria": [
+        "A design document returned to the owner; no repo change."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": false
+    },
+    {
+      "id": "T-401",
+      "title": "Permission audit (prepare the register)",
+      "status": "ready",
+      "agent_role": "verify_only",
+      "depends_on": [],
+      "summary": "Register of every uses-permission with its named feature and evidence of use. At baseline five have no functional use found: READ_PHONE_STATE, READ_PHONE_NUMBERS, ANSWER_PHONE_CALLS, READ_CALL_LOG, WRITE_CALL_LOG. Prove or disprove with code search, including onboarding requests.",
+      "required_review": [
+        "android/app/src/main/AndroidManifest.xml",
+        "android/app/src/main/java/com/signalgate/pulse/ui/onboarding/OnboardingViewModel.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/onboarding/OnboardingWizardScreen.kt",
+        "android/app/src/main/java/com/signalgate/pulse/PhoneStateReceiver.kt"
+      ],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Removing any permission or the receiver (owner decides after a real-device check)."
+      ],
+      "acceptance_criteria": [
+        "Table: permission, requested where, used where (file and line), verdict."
+      ],
+      "human_gate": false,
+      "ledger_entry_required": false
+    },
+    {
+      "id": "T-402",
+      "title": "Manifest-vs-register gate",
+      "status": "blocked_on_owner",
+      "agent_role": "implement",
+      "depends_on": [
+        "T-401"
+      ],
+      "summary": "Script that fails when the manifest permission set differs from an owner-approved register file.",
+      "required_review": [
+        "android/app/src/main/AndroidManifest.xml",
+        "scripts/check-architecture-drift.sh"
+      ],
+      "allowed_files": [
+        "NEW:scripts/check-permission-register.sh",
+        "NEW:docs/permission-register.txt",
+        ".github/workflows/pulse-ci.yml",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead."
+      ],
+      "acceptance_criteria": [
+        "Fails on a seeded extra permission."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-403",
+      "title": "Final EULA text, version and privacy policy",
+      "status": "blocked_on_owner",
+      "agent_role": "prepare_only",
+      "depends_on": [],
+      "summary": "Owner/legal only. Manus must not write legal text. Report where placeholders live (EULA_CURRENT_VERSION is placeholder-v0; the EULA step text is marked must-not-ship) and what the persistence decision D2 requires.",
+      "required_review": [
+        "android/app/src/main/java/com/signalgate/pulse/database/repositories/SettingKeys.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/onboarding/OnboardingWizardScreen.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/onboarding/OnboardingViewModel.kt"
+      ],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Drafting or editing EULA or privacy-policy wording."
+      ],
+      "acceptance_criteria": [
+        "Location list with file and line."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": false
+    },
+    {
+      "id": "T-405",
+      "title": "Exercise R8 on pull requests",
+      "status": "blocked_on_owner",
+      "agent_role": "implement",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "Add an unsigned minified release assemble job to pulse-ci.yml that runs on PRs (signing secrets are not available to PRs). Required before any ProGuard change (T-107).",
+      "required_review": [
+        ".github/workflows/pulse-ci.yml",
+        "android/app/build.gradle",
+        "android/app/proguard-rules.pro"
+      ],
+      "allowed_files": [
+        ".github/workflows/pulse-ci.yml",
+        "android/app/build.gradle",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Using any signing secret in a PR job."
+      ],
+      "acceptance_criteria": [
+        "Job runs on a PR and reports a run id."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-107",
+      "title": "Narrow R8 rules",
+      "status": "blocked_on_task",
+      "agent_role": "implement",
+      "depends_on": [
+        "T-405"
+      ],
+      "summary": "Replace the two rules that match nothing (-keep class * extends androidx.room.Entity / Dao; both are annotations). Not validatable on a PR until T-405.",
+      "required_review": [
+        "android/app/proguard-rules.pro",
+        "android/app/build.gradle"
+      ],
+      "allowed_files": [
+        "android/app/proguard-rules.pro",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Re-adding any blanket package keep rule."
+      ],
+      "acceptance_criteria": [
+        "Release CI build and crash-diagnostic run succeed (run ids) before merge."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-901",
+      "title": "Fix the exportSchema doc comment in app/build.gradle",
+      "status": "blocked_on_task",
+      "agent_role": "implement",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "The comment claims schema versions 1-3 and exportSchema=false; Room is at version 4 and exports schemas.",
+      "required_review": [
+        "android/app/build.gradle",
+        "android/app/src/main/java/com/signalgate/pulse/database/SignalGateDatabase.kt",
+        "android/app/schemas/"
+      ],
+      "allowed_files": [
+        "android/app/build.gradle",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Changing any build behavior."
+      ],
+      "acceptance_criteria": [
+        "Comment-only diff."
+      ],
+      "human_gate": false,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-905",
+      "title": "Close stale ledger items by appended entry",
+      "status": "blocked_on_owner",
+      "agent_role": "implement",
+      "depends_on": [
+        "T-004"
+      ],
+      "summary": "Evidence-backed closure of items already done: orphan XML layouts (res/layout no longer exists), ShieldStatusGlow now uses toArgb(), drift Rule 6 scans ui/theme (verify in the script), HEURISTIC_FLAG implemented. Owner acknowledges each before the entry.",
+      "required_review": [
+        "PROJECT_LEDGER.md",
+        "scripts/check-architecture-drift.sh",
+        "android/app/src/main/java/com/signalgate/pulse/ui/components/ShieldStatusGlow.kt"
+      ],
+      "allowed_files": [
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching any file not in allowed_files (stop and flag instead).",
+        "Weakening, skipping or deleting any CI gate or test.",
+        "Opportunistic 'while I am here' edits; record them under observations in the report instead.",
+        "Closing any item without a cited file and line."
+      ],
+      "acceptance_criteria": [
+        "Each closure cites file and line or command output."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true
+    },
+    {
+      "id": "T-002",
+      "title": "Record the authority/ledger decision",
+      "status": "owner_only",
+      "agent_role": "none",
+      "depends_on": [],
+      "summary": "Merged into T-004.",
+      "required_review": [],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Manus must not decide or implement this."
+      ],
+      "acceptance_criteria": [
+        "Owner decision recorded in the ledger by the owner or by an owner-approved entry."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": false,
+      "note": "Recorded by the T-004 ledger entry inside install-phase-r.sh."
+    },
+    {
+      "id": "T-404",
+      "title": "Decide the release applicationId (D12)",
+      "status": "deferred_pre_play",
+      "agent_role": "none",
+      "depends_on": [],
+      "summary": "Deferred by owner decision D12 (2026-11). Do not rename anything now. PRE-PLAY-CHECKLIST.md item 1 and the build guard carry the reminder.",
+      "required_review": [],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Manus must not decide or implement this."
+      ],
+      "acceptance_criteria": [
+        "Owner decision recorded in the ledger by the owner or by an owner-approved entry."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": false
+    },
+    {
+      "id": "T-406",
+      "title": "Real-device evidence (D4, D10)",
+      "status": "owner_only",
+      "agent_role": "none",
+      "depends_on": [],
+      "summary": "Owner device records: Telecom cold start, recovery, notification privacy, boot/update delivery, Sync Now on the MANUAL row, splash icon.",
+      "required_review": [],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Manus must not decide or implement this."
+      ],
+      "acceptance_criteria": [
+        "Owner decision recorded in the ledger by the owner or by an owner-approved entry."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": false
+    },
+    {
+      "id": "T-408",
+      "title": "BLOCK semantics and skipCallLog (D11)",
+      "status": "owner_only",
+      "agent_role": "none",
+      "depends_on": [],
+      "summary": "BLOCK currently silences without rejecting and skips the call log; wording and intent need an owner call.",
+      "required_review": [],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Manus must not decide or implement this."
+      ],
+      "acceptance_criteria": [
+        "Owner decision recorded in the ledger by the owner or by an owner-approved entry."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": false
+    },
+    {
+      "id": "T-409",
+      "title": "Store-listing and in-app wording",
+      "status": "owner_only",
+      "agent_role": "none",
+      "depends_on": [],
+      "summary": "v1.0 detection quality is known-weak per the roadmap; wording must match.",
+      "required_review": [],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Manus must not decide or implement this."
+      ],
+      "acceptance_criteria": [
+        "Owner decision recorded in the ledger by the owner or by an owner-approved entry."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": false
+    },
+    {
+      "id": "T-410",
+      "title": "Define or retire WP-7..WP-11 and the community-blocklist question",
+      "status": "owner_only",
+      "agent_role": "none",
+      "depends_on": [],
+      "summary": "No repository document defines them.",
+      "required_review": [],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Manus must not decide or implement this."
+      ],
+      "acceptance_criteria": [
+        "Owner decision recorded in the ledger by the owner or by an owner-approved entry."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": false
+    },
+    {
+      "id": "T-412",
+      "title": "Guardrail spec: implement a minimal scope check or retire the spec",
+      "status": "owner_only",
+      "agent_role": "none",
+      "depends_on": [],
+      "summary": "The Manus CI guardrail spec is not implemented in CI.",
+      "required_review": [],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Manus must not decide or implement this."
+      ],
+      "acceptance_criteria": [
+        "Owner decision recorded in the ledger by the owner or by an owner-approved entry."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": false
+    },
+    {
+      "id": "T-413",
+      "title": "Record the debug-log exception in the contract (D18)",
+      "status": "done_in_document",
+      "agent_role": "none",
+      "depends_on": [],
+      "summary": "Folded into Architecture-Contract.md (v2.1) before adoption: EX-06 (debug-only caller number, scope and expiry) and INV-007 status. Nothing left for Manus.",
+      "required_review": [],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Manus must not decide or implement this."
+      ],
+      "acceptance_criteria": [
+        "Owner decision recorded in the ledger by the owner or by an owner-approved entry."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": false,
+      "note": "Folded into Contract v2.1 (EX-06) and the installer."
+    },
+    {
+      "id": "T-414",
+      "title": "Verify 16 KB page-size support for native libraries",
+      "status": "ready",
+      "agent_role": "verify_only",
+      "depends_on": [],
+      "summary": "Read-only evidence. Fetch the public sqlcipher-android 4.5.5 AAR from Maven Central (net.zetetic) and inspect every .so per ABI: `readelf -lW <lib>.so | grep LOAD` and report the Align column (0x4000 or higher is 16 KB compatible; 0x1000 is not). Also report whether a newer sqlcipher-android release states 16 KB support. Do not change any file. A tested script exists: check-16kb/check-16kb-alignment.sh (needs curl, unzip, readelf). Run it and paste its output; do not edit it.",
+      "required_review": [
+        "android/app/build.gradle (jniLibs useLegacyPackaging, targetSdk)"
+      ],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Any repo change.",
+        "Committing downloaded binaries.",
+        "Guessing: if a library cannot be inspected, report UNVERIFIED."
+      ],
+      "acceptance_criteria": [
+        "Table: ABI, library, LOAD alignment, verdict, and the exact commands run with output."
+      ],
+      "human_gate": false,
+      "ledger_entry_required": false
+    },
+    {
+      "id": "T-306",
+      "title": "Production uses batched activation, or delete the unreachable API",
+      "status": "partly_done_by_snapshot",
+      "agent_role": "prepare_only",
+      "depends_on": [],
+      "summary": "NOTE (2026-11): with FCC deferred the memory pressure that motivated this drops sharply; keep it as a v1.1 candidate unless the FTC list is large. Verified: DataSyncEngine.replaceCsvSnapshot/replaceXlsxSnapshot -> SecurityRuleRepository.replaceSourceSnapshotBatched are called only from SourceActivationTransactionTest; production buffers in ReliableSourceManager (lines ~394, 439) and activates single-shot at ~305. Prepare options and a memory estimate only; owner decides after FCC (D17).",
+      "required_review": [
+        "android/app/src/main/java/com/signalgate/pulse/logic/ReliableSourceManager.kt",
+        "android/app/src/main/java/com/signalgate/pulse/logic/DataSyncEngine.kt",
+        "android/app/src/main/java/com/signalgate/pulse/logic/SecurityRuleRepository.kt"
+      ],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Any code change before the owner decides."
+      ],
+      "acceptance_criteria": [
+        "Options with call-site evidence and a peak-memory estimate for 50,000 and 500,000 rows."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": false,
+      "note": "S1.6 made production use the batched activation; the fetched list is still buffered in memory (its own ledger entry says so). Pressure is lower while FCC is deferred."
+    },
+    {
+      "id": "T-415",
+      "title": "Automate versionCode/versionName",
+      "status": "done_by_snapshot",
+      "agent_role": "implement",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "versionCode 1 and versionName 1.0.0 are literals in app/build.gradle. Derive versionCode from a CI counter and versionName from a tag; fail the release job if the tag and the version disagree.",
+      "required_review": [
+        "android/app/build.gradle",
+        ".github/workflows/pulse-ci.yml"
+      ],
+      "allowed_files": [
+        "android/app/build.gradle",
+        ".github/workflows/pulse-ci.yml",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Touching signing configuration.",
+        "Any other build change."
+      ],
+      "acceptance_criteria": [
+        "Two commits yield different versionCode values; a mismatched tag fails the release job (run ids)."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true,
+      "owner_input_needed": "Owner chooses the version scheme.",
+      "note": "Version identity landed in S2.1: scripts/version-identity.sh and android/version.properties."
+    },
+    {
+      "id": "T-416",
+      "title": "Show screening failures to the user (D16)",
+      "status": "done_by_snapshot",
+      "agent_role": "implement",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "SECURITY_FAILURE is rendered nowhere in the UI today. After D16: plain-language row in Recent Calls and a 7-day count in Settings. No phone numbers in the text.",
+      "required_review": [
+        "android/app/src/main/java/com/signalgate/pulse/ui/RecentCallsViewModel.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/screens/CallLogScreen.kt",
+        "CONTRACT-CLAUSE-SECURITY-FAILURE.md"
+      ],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Changing the ring-through policy."
+      ],
+      "acceptance_criteria": [
+        "A test asserts the row text; no PII."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true,
+      "owner_input_needed": "D16 decision and wording.",
+      "note": "Failure visibility landed in S1.4: CallLogStatus and the Recent Calls row."
+    },
+    {
+      "id": "T-417",
+      "title": "Own ViewModel for permission_settings; remove duplicate syncAllSources",
+      "status": "mostly_done_by_snapshot",
+      "agent_role": "implement",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "V2 DEV-01 and DEV-02, verified: PermissionSettingsScreen reads OnboardingViewModel; syncAllSources() exists in SourcesViewModel and DashboardViewModel.",
+      "required_review": [
+        "android/app/src/main/java/com/signalgate/pulse/ui/screens/PermissionSettingsScreen.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/onboarding/OnboardingViewModel.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/screens/SourcesViewModel.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/dashboard/DashboardViewModel.kt",
+        "android/app/src/main/java/com/signalgate/pulse/di/AppModule.kt"
+      ],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Relaxing the onboarding guard."
+      ],
+      "acceptance_criteria": [
+        "KoinModuleTest resolves the new ViewModel; totals protocol applied."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true,
+      "note": "PermissionSettingsViewModel landed in S4.3. The duplicate syncAllSources (DEV-02) is not claimed closed; check before closing."
+    },
+    {
+      "id": "T-418",
+      "title": "Enumerate the ledger across the whole branch (read-only)",
+      "status": "ready",
+      "agent_role": "verify_only",
+      "depends_on": [],
+      "summary": "For every consecutive pair of revisions of PROJECT_LEDGER.md (git log --format=%H -- PROJECT_LEDGER.md), run scripts/check-ledger-updated.sh <older> in a detached worktree at <newer> and record which pairs fail. TRUTH-4 already shows efb5c64 fails (exit 1, 'Ledger preamble changed'); list any others. The ordering convention flipped from append-at-bottom to newest-first earlier in history, so expect early failures that are not deletions; classify each failure as ordering, reformat or deletion.",
+      "required_review": [
+        "scripts/check-ledger-updated.sh",
+        "PROJECT_LEDGER.md"
+      ],
+      "allowed_files": [],
+      "forbidden_actions": [
+        "Any change to the repository, branches or the working tree (use git worktree under /tmp and remove it afterwards).",
+        "Rewriting history."
+      ],
+      "acceptance_criteria": [
+        "Table: revision pair, exit code, message, classification (ordering, reformat, deletion).",
+        "Commands used, so the owner can rerun them."
+      ],
+      "human_gate": false,
+      "ledger_entry_required": false
+    },
+    {
+      "id": "T-302b",
+      "title": "Defer FCC from v1.0 (design note first, then implement)",
+      "status": "blocked_on_task",
+      "agent_role": "prepare_then_implement",
+      "depends_on": [
+        "PHASE_R"
+      ],
+      "summary": "Decision D17: FCC does not ship in v1.0. Step 1 (read-only, put in the PR description before any code): list every place the FCC row, FCC sync and FCC UI appear, and what an existing install that already has an enabled FCC row would see. Recommended approach, for the owner to veto in review: seed the FCC row disabled; exclude it from sync-all and from the user-visible source list; keep the enum value, protection (INV-008) and code so v1.1 can re-enable it; add one named constant (for example FCC_ENABLED_IN_V1 = false) rather than scattered conditions. If an existing enabled FCC row would need to be changed in place, STOP and ask the owner; do not write a data migration on your own.",
+      "required_review": [
+        "android/app/src/main/java/com/signalgate/pulse/logic/ReliableSourceManager.kt",
+        "android/app/src/main/java/com/signalgate/pulse/di/AppModule.kt",
+        "android/app/src/main/java/com/signalgate/pulse/database/repositories/DataSourceRepository.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/screens/SourcesViewModel.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/screens/SourceRowControls.kt",
+        "android/app/src/main/java/com/signalgate/pulse/ui/dashboard/DashboardViewModel.kt",
+        "tests that mention FCC (list them first)"
+      ],
+      "allowed_files": [
+        "android/app/src/main/java/com/signalgate/pulse/logic/ReliableSourceManager.kt",
+        "(other files only after the step-1 list is in the PR description and the owner has seen it)",
+        "PROJECT_LEDGER.md"
+      ],
+      "forbidden_actions": [
+        "Deleting the FCC enum value, its protection, or its tests.",
+        "Any database migration or schema change.",
+        "Changing the FTC path (T-302a owns it).",
+        "Leaving a user-visible control that can switch FCC on and fail at the 25 MiB limit."
+      ],
+      "acceptance_criteria": [
+        "A fresh install shows no FCC source and syncs only FTC.",
+        "FCC code and tests still compile and pass; INV-008 still protects an FCC row if present.",
+        "The PR description contains the step-1 list and states what happens on an install that already has an enabled FCC row."
+      ],
+      "human_gate": true,
+      "ledger_entry_required": true
+    }
+  ],
+  "owner_decisions": [
+    {
+      "id": "D-RT",
+      "title": "Confirm the SECURITY_FAILURE ring-through policy (INV-003 amended, INV-011..013)",
+      "options": [
+        "confirm approval in a signed ledger line",
+        "amend",
+        "reject and change the code"
+      ],
+      "status": "DECIDED_PENDING_LEDGER_ENTRY",
+      "human_gate": true,
+      "note": "Owner statement in chat: 'I approve the ring-through and sign off on the whole thing.' Effective once signoff-01 is applied to PROJECT_LEDGER.md. Manus must not write this entry; the owner applies apply-signoff-01.sh.",
+      "decided_by": "owner",
+      "decision": "confirmed (ring-through approved)"
+    },
+    {
+      "id": "D1",
+      "title": "Drawer capability inventory, per screen",
+      "options": [
+        "KEEP",
+        "MIGRATE",
+        "PURGE",
+        "DEFER"
+      ],
+      "status": "OPEN",
+      "human_gate": true
+    },
+    {
+      "id": "D2",
+      "title": "EULA persistence record",
+      "options": [
+        "keep three settings",
+        "one coherent serialized record (recommended)"
+      ],
+      "status": "OPEN",
+      "human_gate": true
+    },
+    {
+      "id": "D3",
+      "title": "Acknowledge the keep/retire dispositions of old plan items (PULSE-BUILD-PLAN.md section 13.1)",
+      "options": [
+        "accept as written",
+        "amend per item"
+      ],
+      "status": "ACCEPTED_PENDING_LEDGER_ENTRY",
+      "human_gate": true,
+      "decided_by": "owner",
+      "note": "Accepted as written in PULSE-BUILD-PLAN.md section 13.1 as corrected (4.8.2 and 4.8.3 reopened). Covered by the sign-off entry."
+    },
+    {
+      "id": "D4",
+      "title": "Real-device screening validation",
+      "options": [
+        "record now",
+        "defer with risk accepted"
+      ],
+      "status": "OPEN",
+      "human_gate": true
+    },
+    {
+      "id": "D5",
+      "title": "Permission audit",
+      "options": [
+        "audit now using T-401 register",
+        "flag for removal"
+      ],
+      "status": "OPEN",
+      "human_gate": true
+    },
+    {
+      "id": "D6",
+      "title": "SecurityRuleRepository scope",
+      "options": [
+        "retain (recommended)",
+        "split"
+      ],
+      "status": "OPEN",
+      "human_gate": true
+    },
+    {
+      "id": "D7",
+      "title": "Contacts source after skip",
+      "options": [
+        "enabled-empty",
+        "disabled-on-skip",
+        "enable-on-first-import (recommended)"
+      ],
+      "status": "OPEN",
+      "human_gate": true
+    },
+    {
+      "id": "D8",
+      "title": "14-day/250-entry retention",
+      "options": [
+        "define fully",
+        "drop (no requirement found in any current text)"
+      ],
+      "status": "OPEN",
+      "human_gate": true
+    },
+    {
+      "id": "D9",
+      "title": "PrecedenceEngine (only constructed, never on the decision path)",
+      "options": [
+        "remove (recommended)",
+        "document deprecated"
+      ],
+      "status": "OPEN",
+      "human_gate": true
+    },
+    {
+      "id": "D10",
+      "title": "Boot receiver evidence",
+      "options": [
+        "record now",
+        "defer with risk accepted"
+      ],
+      "status": "OPEN",
+      "human_gate": true
+    },
+    {
+      "id": "D11",
+      "title": "BLOCK semantics and skipCallLog",
+      "options": [
+        "keep silence-only",
+        "change"
+      ],
+      "status": "OPEN",
+      "human_gate": true
+    },
+    {
+      "id": "D12",
+      "title": "Release applicationId (currently com.signalgate.multipoint.pulse; permanent after upload)",
+      "options": [
+        "keep",
+        "change"
+      ],
+      "status": "DECIDED_PENDING_LEDGER_ENTRY",
+      "human_gate": true,
+      "decided_by": "owner",
+      "decision": "deferred to the pre-Play checklist; nothing uploaded to Play yet",
+      "note": "Tracked by PRE-PLAY-CHECKLIST.md and a Gradle guard on release bundles (patch-03). applicationId only; the Kotlin package and namespace stay com.signalgate.pulse."
+    },
+    {
+      "id": "D13",
+      "title": "Owner and key custody for the mirror repository",
+      "options": [
+        "name an owner"
+      ],
+      "status": "OPEN",
+      "human_gate": true
+    },
+    {
+      "id": "D14",
+      "title": "Plan and ledger structure",
+      "options": [
+        "separate; sign-offs are appended ledger entries"
+      ],
+      "status": "DECIDED",
+      "decided_by": "owner",
+      "note": "Owner answered 'Yes' to keeping them separate.",
+      "human_gate": false
+    },
+    {
+      "id": "D15",
+      "title": "Startup and decision deadline budgets",
+      "options": [
+        "numbers chosen from T-202 measurements"
+      ],
+      "status": "OPEN",
+      "human_gate": true
+    },
+    {
+      "id": "D16",
+      "title": "Show screening failures to the user ('Could not screen this call')",
+      "options": [
+        "yes (recommended)",
+        "no"
+      ],
+      "status": "IMPLEMENTED_BY_SNAPSHOT",
+      "human_gate": true,
+      "note": "S1.4 (snapshot 1b38a22) added the plain-language Recent Calls row; owner to confirm the wording."
+    },
+    {
+      "id": "D17",
+      "title": "FCC and FTC-fallback for v1.0",
+      "options": [
+        "defer FCC and remove the FTC fallback (recommended)",
+        "sign both",
+        "lower-trust classification"
+      ],
+      "status": "DECIDED_PENDING_LEDGER_ENTRY",
+      "human_gate": true,
+      "decided_by": "owner",
+      "decision": "defer FCC from v1.0; remove the FTC fallback",
+      "note": "Owner answered 1a, 2a, 3a in chat. Recorded by signoff-02/apply-decisions-02.sh; Contract v2.1 amended before adoption (section 8.3, EX-06)."
+    },
+    {
+      "id": "D18",
+      "title": "Raw number in debug log at CallScreeningEngine.kt:76",
+      "options": [
+        "record the 2026-10-06 owner-authorized debug exception in the contract (T-413)",
+        "redact it (T-110)"
+      ],
+      "status": "DECIDED_PENDING_LEDGER_ENTRY",
+      "human_gate": true,
+      "decided_by": "owner",
+      "decision": "keep the debug-only caller-number log as exception EX-06 (needed for live-device testing); remove before release",
+      "note": "Final. Implemented by the Phase R installer: one BuildConfig.DEBUG-guarded line marked // EX-06, drift Rule 9 allows exactly that line, the pre-Play tripwire blocks a Play bundle while the marker exists."
+    },
+    {
+      "id": "D19",
+      "title": "Drift script: also scan mutation method names against an allow-list?",
+      "options": [
+        "no, field accessors only (T-106b)",
+        "yes, add later"
+      ],
+      "status": "OPEN",
+      "human_gate": true
+    },
+    {
+      "id": "D3-LEDGER",
+      "title": "The 2026-10-25 ledger rollover (145 entries to 4)",
+      "options": [
+        "accept as a deliberate reset with a ledger entry",
+        "repair by reconstructing from efb5c64^"
+      ],
+      "status": "DECIDED_PENDING_LEDGER_ENTRY",
+      "human_gate": true,
+      "decided_by": "owner",
+      "decision": "accept as a reset; archive the old ledger (T-001)",
+      "note": "Owner answered 1a, 2a, 3a in chat. Recorded by signoff-02/apply-decisions-02.sh; Contract v2.1 amended before adoption (section 8.3, EX-06)."
+    }
+  ],
+  "known_plan_inconsistencies": [
+    "PULSE-BUILD-PLAN.md T-110 still reads as 'replace the raw log' while finding N-23 says it is an owner-authorized debug exception. This JSON treats T-110 as blocked on D18; the plan text should be aligned when T-005 lands.",
+    "The old security plan (5.3.1) wanted a mutation-method-name scan and Rev6 task 2.3 wanted field accessors only. This JSON chooses field accessors and leaves the other as D19.",
+    "Old plan items 4.8.2/4.8.3 (streaming activation) were wrongly treated as closed in an earlier draft; they are open (T-306)."
+  ],
+  "cleanup_backlog_non_blocking": [
+    {
+      "id": "BP-07",
+      "status": "open",
+      "detail": "Dead DashboardViewModel members; owner call first."
+    },
+    {
+      "id": "BP-10-11",
+      "status": "open",
+      "detail": "Owner call first."
+    },
+    {
+      "id": "BP-12",
+      "status": "open",
+      "detail": "Add-source comment."
+    },
+    {
+      "id": "ORPHANS",
+      "status": "keep",
+      "detail": "BenchmarkResult, PermissionStatus and ThreatSource are unreferenced; do not delete until the owner classifies them."
+    },
+    {
+      "id": "DRAWER-NOOP",
+      "status": "idea",
+      "detail": "The drawer opens during onboarding but every item does nothing; consider not opening it (owner decision, do not implement unasked)."
+    }
+  ],
+  "owner_signoff": {
+    "statement": "I approve the ring-through and sign off on the whole thing.",
+    "recorded_in": "PROJECT_LEDGER.md via signoff-01/apply-signoff-01.sh (owner commits it)",
+    "covers": [
+      "D-RT ring-through policy (INV-003 amended, INV-011..013)",
+      "adoption of Architecture-Contract.md (v2.1), effective when T-005 merges, including section 2.6, INV-016, INV-017 as principles",
+      "PULSE-BUILD-PLAN.md rev B1 as the working plan, with section 13.1 dispositions",
+      "this instruction file for ready tasks only, and preparation of T-005 for the owner's merge"
+    ],
+    "does_not_cover": [
+      "owner decisions still open: D1, D2, D4..D13, D15, D16, D19",
+      "the deadline numbers (D15)",
+      "any task whose status is not 'ready'",
+      "merging anything: the owner merges all pull requests"
+    ],
+    "manus_rule": "Treat anything under does_not_cover as undecided. Do not infer approval from this sign-off for any other task.",
+    "decisions_after_signoff": [
+      "D3-LEDGER: accept reset, archive (2026-11)",
+      "D17: defer FCC, remove FTC fallback",
+      "D18: record debug-log exception EX-06, no redaction"
+    ]
+  }
+}

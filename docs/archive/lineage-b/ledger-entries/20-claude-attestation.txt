@@ -1,0 +1,12 @@
+@DATE@ — Sign-off: Claude (Sonnet) attestation of Build Plan, Contract v2.1, Source of Truth B2 and Findings
+Who: Claude (Sonnet), chat session (not Manus AI).
+Baseline SHA: 27dc7364a9e161a038f93323091cf023bb671fe6 plus the working-tree changes from snapshot 1b38a22 (read, not line-by-line reviewed)
+Scope attested: PULSE-BRANCH40-FINDINGS.md, Source-Of-Truth.md (rev B2).md, Architecture-Contract.md version 2.1 (my additions: sections 0.6, 2.6, 8.3, 8.4, 10 to 12; INV-016 to INV-021; DEV-10 to DEV-19; EX-06; gates G-5 to G-11), the D18 patch (CallScreeningEngine.kt and drift Rule 9), the pre-Play tripwire patch, the installer scripts, PULSE-BUILD-PLAN.md, SignalGate-Pulse-Manus-Instructions-B1.json, patch-01 and the 16 KB alignment script.
+Checked: static reading of the branch-40 tree, the fda4c83 governance files exported by the owner, and the TRUTH-1 to TRUTH-4, Contract V2 and Development Programme package; scripts/check-ledger-updated.sh and scripts/check-architecture-drift.sh run in a scratch copy for patch-01; the alignment script run against synthetic libraries only; JSON validity and every listed file path checked.
+Not checked: the snapshot 1b38a22 Kotlin line by line; the Gradle tripwire in app/build.gradle (no Gradle available); any build, unit test, instrumented test or CI run; any real-device timing (first-run startup is unmeasured); the real sqlcipher-android libraries (16 KB result unknown); GitHub branch protection and required checks; the June to August 2026 entries of the old ledger line by line; legal or store-policy text; the Programme's phases S3 to S6 beyond a scope review.
+Citation: CONTRACT-v2 §12 / SEC-L1 / INV-020
+Files touched: PROJECT_LEDGER.md
+Contract consulted: yes — Architecture-Contract.md (version 2.1, built on v2.0) section 13
+Status: attested with exceptions: everything under "Not checked" is unattested. Corrections made during review are recorded in the findings file (for example old items 4.8.2/4.8.3 reopened and the unknown-source-type deletion reclassified as documented design).
+Signature: Claude (Sonnet) — @DATE@
+--- End of ledger entry ---

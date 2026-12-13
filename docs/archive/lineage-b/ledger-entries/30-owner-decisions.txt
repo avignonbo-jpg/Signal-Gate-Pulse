@@ -1,0 +1,12 @@
+@DATE@ — Owner decisions D3-LEDGER, D12, D17, D18 (recorded in Contract v2.1)
+Who: Owner (avignonbo-jpg), by chat answers "1a, 2a, 3a" to Claude (Sonnet). Entry drafted by Claude (Sonnet), chat session; the owner records it by committing this entry.
+What: (1) D3-LEDGER: the 2026-10-25 cut of this ledger (145 dated entries reduced to 4; 1,473 lines to 98 at commit efb5c64) is accepted as a reset. The pre-cut ledger, security plan, README, v4 contract and Source-Of-Truth.md are archived byte-for-byte from commit fda4c83 under docs/archive/ (Build Plan task T-001). No attempt is made to rebuild old entries into this append-only ledger. (2) D17: FCC data is deferred out of v1.0 and the unauthenticated FTC fallback URL is removed. FTC keeps one path, the signed mirror verified by ArtifactAuthenticityVerifier. Build Plan tasks T-302a (remove the FTC fallback) and T-302b (defer FCC: design note first, named constant, no data migration without the owner) implement this. (3) D18 (final): the caller number logged at debug level in CallScreeningEngine.kt is kept as sanctioned exception EX-06 because it is needed for live-device testing; the owner will remove it before release. It is limited to one BuildConfig.DEBUG-guarded line marked "// EX-06"; drift Rule 9 allows exactly that line, and the pre-Play build tripwire refuses a Play bundle while the marker exists. Build Plan task T-110 is done by this. (4) D12: the final Google Play applicationId is deferred to PRE-PLAY-CHECKLIST.md; nothing has been uploaded to Google Play. Contract v2.1 records these decisions (INV-007 status, DEV-05, DEV-12, DEV-13, EX-06, sections 8.3 and 8.4, version history).
+Citation: CONTRACT-v2 §8.3 / SEC-L1 / INV-018
+Files touched: PROJECT_LEDGER.md
+Layers touched: none (governance record only)
+Contract consulted: yes — Architecture-Contract.md (version 2.1, built on v2.0) sections 0.5, 8.1 to 8.3 and 13; ledger entry of 2026-10-06 (owner authorization for debug-viewer logs) as it appears at commit fda4c83
+Validation: sandbox-only. scripts/check-ledger-updated.sh run in a scratch repo and passes. No code changed; no CI run applies; no device run.
+Status: Recorded. Contract v2.1 takes effect when the Phase R branch is merged.
+Follow-up needed: (1) T-001 then T-004 then T-005; (2) T-302a and T-302b after Phase R; (3) remaining open owner decisions: D1, D2, D4 to D11, D13, D15, D19; D16 is implemented by the snapshot and awaits wording confirmation.
+Signature: Owner (avignonbo-jpg) — @DATE@; drafted by Claude (Sonnet) — @DATE@
+--- End of ledger entry ---

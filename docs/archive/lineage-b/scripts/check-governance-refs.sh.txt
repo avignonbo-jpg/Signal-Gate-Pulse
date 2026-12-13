@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# check-governance-refs.sh — governance integrity check (Contract R2, INV-020; Build Plan T-003).
+#
+# Two checks:
+#  (a) REFERENCES: every INV-NNN cited in tracked docs, code comments, scripts and workflows must be an
+#      invariant that is actually defined in Architecture-Contract.md. A citation that resolves to
+#      nothing is how "Contract §2 BINDING" came to point at text that no longer existed.
+#  (b) SHRINK: a governance file may not lose more than 20% of its lines versus the base ref unless
+#      the ledger gains an entry that names that file. History shows files cut from 1,473 to 98 lines
+#      with nothing recording why.
+#
+# Deliberately excluded from (a): docs/archive/ (history), PROJECT_LEDGER.md (history may cite
+# anything), and docs/audit/SOURCE_OF_TRUTH_2026-10-25.md (frozen snapshot).
+#
+# Usage:  bash scripts/check-governance-refs.sh [--base <git-ref>] [--warn-only]
+#   --base       ref to compare file sizes against (default: origin/consumer-v1, else HEAD~1)
+#   --warn-only  print problems but exit 0 (use while wiring it into CI)
+# Exit: 0 ok; 1 problems found. Read-only: it changes nothing.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+BASE=""; WARN_ONLY=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --base) BASE="$2"; shift 2 ;;
+    --warn-only) WARN_ONLY=1; shift ;;
+    *) echo "Unknown argument: $1"; exit 2 ;;
+  esac
+done
+if [ -z "$BASE" ]; then
+  BASE="$(git rev-parse --verify -q origin/consumer-v1 || git rev-parse --verify -q HEAD~1 || true)"
+fi
+
+PROBLEMS=0
+note() { echo "  $*"; PROBLEMS=$((PROBLEMS + 1)); }
+
+CONTRACT="Architecture-Contract.md"
+[ -f "$CONTRACT" ] || { echo "FAIL: $CONTRACT not found"; exit 1; }
+
+# (a) defined invariant ids: table rows such as "| INV-007 |" or "| **INV-016** |"
+DEFINED="$(grep -oE '^\| \**INV-[0-9]{3}' "$CONTRACT" | grep -oE 'INV-[0-9]{3}' | sort -u)"
+[ -n "$DEFINED" ] || { echo "FAIL: no invariants found in $CONTRACT (table format changed?)"; exit 1; }
+echo "Invariants defined in $CONTRACT: $(echo "$DEFINED" | wc -l | tr -d ' ')"
+
+echo "Check (a): INV references resolve"
+while IFS= read -r file; do
+  case "$file" in
+    docs/archive/*|PROJECT_LEDGER.md|docs/audit/SOURCE_OF_TRUTH_2026-10-25.md) continue ;;
+  esac
+  [ -f "$file" ] || continue
+  while IFS=: read -r line ref; do
+    # here-string, not a pipe: "printf | grep -q" can die of SIGPIPE under pipefail and report a false orphan
+    if ! grep -qxF "$ref" <<< "$DEFINED"; then
+      note "ORPHAN $ref cited at $file:$line is not defined in $CONTRACT"
+    fi
+  done < <(grep -noE 'INV-[0-9]{3}' "$file" 2>/dev/null || true)
+done < <(git ls-files '*.md' '*.kt' '*.gradle' '*.yml' '*.yaml' '*.sh' '*.xml' '*.pro' '*.json')
+
+echo "Check (b): governance files do not silently shrink (base: ${BASE:-none})"
+if [ -n "$BASE" ]; then
+  LEDGER_ADDED="$(git diff "$BASE" -- PROJECT_LEDGER.md | grep '^+' | grep -v '^+++' || true)"
+  for f in Architecture-Contract.md PULSE-BUILD-PLAN.md README.md Source-Of-Truth.md PROJECT_LEDGER.md SECURITY-DEVOPS-BUILD-PLAN.md; do
+    [ -f "$f" ] || continue
+    # A file that did not exist at the base cannot have shrunk (a pipeline here would trip pipefail).
+    git cat-file -e "$BASE:$f" 2>/dev/null || continue
+    before="$(git show "$BASE:$f" | wc -l | tr -d ' ')"
+    after="$(wc -l < "$f" | tr -d ' ')"
+    [ "$before" -gt 0 ] || continue
+    if [ $((after * 100)) -lt $((before * 80)) ]; then
+      if grep -Fq "$f" <<< "$LEDGER_ADDED"; then
+        echo "  note: $f shrank $before -> $after lines; the new ledger entry names it (accepted)"
+      else
+        note "SHRINK $f went from $before to $after lines (more than 20% loss) and no new ledger entry names it"
+      fi
+    fi
+  done
+else
+  echo "  no base ref available; shrink check skipped"
+fi
+
+if [ "$PROBLEMS" -eq 0 ]; then
+  echo "OK: governance references resolve and no governance file shrank unexplained."
+  exit 0
+fi
+echo "FOUND $PROBLEMS problem(s)."
+[ "$WARN_ONLY" -eq 1 ] && { echo "(--warn-only: exiting 0)"; exit 0; }
+exit 1

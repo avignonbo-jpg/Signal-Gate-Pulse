@@ -1,0 +1,68 @@
+diff --git a/android/app/src/main/java/com/signalgate/pulse/logic/CallScreeningEngine.kt b/android/app/src/main/java/com/signalgate/pulse/logic/CallScreeningEngine.kt
+index ce4cd05..0110721 100644
+--- a/android/app/src/main/java/com/signalgate/pulse/logic/CallScreeningEngine.kt
++++ b/android/app/src/main/java/com/signalgate/pulse/logic/CallScreeningEngine.kt
+@@ -1,6 +1,7 @@
+ package com.signalgate.pulse.logic
+ 
+ import timber.log.Timber
++import com.signalgate.pulse.BuildConfig
+ import com.signalgate.pulse.CallInfo
+ import com.signalgate.pulse.CallTier
+ import com.signalgate.pulse.data.security.SanitizationEngine
+@@ -73,10 +74,22 @@ class CallScreeningEngine(
+     suspend fun screenCall(phoneNumber: String, callDetails: android.telecom.Call.Details?): CallInfo {
+         val sanitizedOriginal = SanitizationEngine.sanitizePhoneNumber(phoneNumber)
+         val normalized = normalizePhoneNumber(sanitizedOriginal)
+-        // INV-007: the caller number never reaches a log sink, not even a debug one.
+-        // Debug builds share the same log path as release, so "it is only debug" is not a
+-        // boundary. Diagnostics that need to correlate a call use the audit row, not Logcat.
+-        Timber.tag(TAG).d("Screening call ingested; number redacted (INV-007)")
++        // INV-007: the caller number must not reach a log sink. ONE owner-authorized exception exists:
++        // the debug-only line below (contract exception EX-06, owner decision D18, 2026-11).
++        //  - Why it exists: live-device call-flow testing needs to see which number the engine
++        //    evaluated; the audit row is only readable after the call.
++        //  - Why it is acceptable for now: BuildConfig.DEBUG guards it (release builds neither build
++        //    the string nor log it) and ReleaseTree also drops everything below WARN.
++        //  - IT MUST BE REMOVED BEFORE ANY RELEASE. Enforcement: scripts/check-architecture-drift.sh
++        //    Rule 9 allows exactly one trailing "// EX-06" marker, in this file only; the Gradle
++        //    pre-Play tripwire in app/build.gradle refuses to build a Play bundle while the marker
++        //    exists; and PRE-PLAY-CHECKLIST.md lists the removal. To remove it: delete this whole
++        //    if/else block and keep only the redacted message from the else branch.
++        if (BuildConfig.DEBUG) {
++            Timber.tag(TAG).d("Screening call from: $sanitizedOriginal (normalized: $normalized)") // EX-06
++        } else {
++            Timber.tag(TAG).d("Screening call ingested; number redacted (INV-007)")
++        }
+ 
+         return try {
+             val decision = repository.getCallDecision(normalized)
+diff --git a/scripts/check-architecture-drift.sh b/scripts/check-architecture-drift.sh
+index 41d5461..c21c5ba 100755
+--- a/scripts/check-architecture-drift.sh
++++ b/scripts/check-architecture-drift.sh
+@@ -268,7 +268,23 @@ PII_VARS='sanitizedOriginal|sanitized|normalized|rawNumber|displayNumber|callerN
+ while IFS=: read -r pii_file _pii_line pii_content; do
+     [ -z "$pii_content" ] && continue
+     fail "$RULE" "${pii_file#$PROJECT_ROOT/}" "$pii_content"
+-done < <(grep -rnE '(Timber\.|Log\.[dviwe]\(|println\()' "$SRC" --include='*.kt' 2>/dev/null | grep -E "\\\$($PII_VARS)")
++done < <(grep -rnE '(Timber\.|Log\.[dviwe]\(|println\()' "$SRC" --include='*.kt' 2>/dev/null | grep -E "\\\$($PII_VARS)" | grep -vE '// EX-06$')
++
++# ---------------------------------------------------------------------------
++# EX-06 (owner decision D18, 2026-11): exactly ONE debug-only line in
++# logic/CallScreeningEngine.kt may log a number, marked with a trailing "// EX-06".
++# It exists for live-device testing and must be removed before release (the Gradle
++# pre-Play tripwire refuses a Play bundle while the marker exists). The allowance
++# above is deliberately narrow: the marker may not appear twice or in another file,
++# so it cannot become a general way to silence this rule.
++# ---------------------------------------------------------------------------
++RULE="EX-06 misuse"
++EX06_HITS="$(grep -rn '// EX-06$' "$SRC" --include='*.kt' 2>/dev/null || true)"
++if [ -n "$EX06_HITS" ]; then
++    if [ "$(printf '%s\n' "$EX06_HITS" | wc -l | tr -d ' ')" -ne 1 ] || ! printf '%s\n' "$EX06_HITS" | grep -q 'logic/CallScreeningEngine.kt'; then
++        while IFS= read -r hit; do fail "$RULE" "EX-06 marker is allowed once, in logic/CallScreeningEngine.kt only" "$hit"; done <<< "$EX06_HITS"
++    fi
++fi
+ 
+ echo
+ if [ "$VIOLATIONS" -eq 0 ]; then

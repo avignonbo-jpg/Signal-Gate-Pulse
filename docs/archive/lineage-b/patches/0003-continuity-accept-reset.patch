@@ -1,0 +1,39 @@
+diff --git a/scripts/check-ledger-continuity.sh b/scripts/check-ledger-continuity.sh
+index 4356991..5061ee5 100755
+--- a/scripts/check-ledger-continuity.sh
++++ b/scripts/check-ledger-continuity.sh
+@@ -142,12 +142,32 @@ if not removals:
+     print("\n✓ Ledger is continuous: no previously written entry was removed.")
+     raise SystemExit(0)
+ 
++# An owner-accepted reset (owner decision D3-LEDGER, 2026-11): a ledger entry may carry a line
++#     Accepted-reset: <commit hash, 7 to 40 hex characters>
++# naming a commit this gate reports as a REMOVAL. The acceptance has to live in the ledger
++# itself, which is append-only, so it cannot be added quietly or taken back. A removal that is
++# not named there still fails the gate. The hash is matched as a prefix in either direction.
++with open(path, encoding="utf-8") as fh:
++    ledger_text = fh.read()
++accepted = set(re.findall(r"(?m)^Accepted-reset: ([0-9a-f]{7,40})\b", ledger_text))
++def is_accepted(item):
++    return any(a.startswith(item["commit"]) or item["commit"].startswith(a) for a in accepted)
++unaccepted = [item for item in removals if not is_accepted(item)]
++for item in removals:
++    if is_accepted(item):
++        print(f"\nACCEPTED RESET: {item['commit']} (entries {item['entries_before']} -> {item['entries_after']}) "
++              f"is named in an 'Accepted-reset:' ledger line.")
++
++if not unaccepted:
++    print("\n✓ Ledger is continuous except for owner-accepted resets named in the ledger.")
++    raise SystemExit(0)
++
+ if report_only:
+     print("\n! Report-only: removals listed above, exit forced to 0.")
+     raise SystemExit(0)
+ 
+-print("\n::error::Ledger continuity broken: previously written entries were removed.")
+-print("::error::Accept the reset explicitly in the ledger, or reconstruct the lost entries, before release.")
++print("\n::error::Ledger continuity broken: previously written entries were removed and the reset is not accepted in the ledger.")
++print("::error::Accept the reset explicitly (an 'Accepted-reset: <hash>' line in a ledger entry, owner decision), or reconstruct the lost entries, before release.")
+ raise SystemExit(1)
+ PY
+ status=$?
