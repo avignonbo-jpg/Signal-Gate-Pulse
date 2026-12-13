@@ -2,6 +2,7 @@ name: Device Behavior Capture
 
 on:
   pull_request:
+    branches: [ test/sqlcipher-4.6.1-candidate ]
     paths:
       - scripts/capture-device-behavior.sh
       - .github/workflows/device-capture.yml

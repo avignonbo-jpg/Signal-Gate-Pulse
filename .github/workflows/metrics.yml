@@ -4,11 +4,10 @@ on:
   workflow_dispatch:
   pull_request:
     branches:
-      - consumer-v1
+      - test/sqlcipher-4.6.1-candidate
   push:
     branches:
-      - consumer-v1
-
+      - test/sqlcipher-4.6.1-candidate
 permissions:
   contents: read
 

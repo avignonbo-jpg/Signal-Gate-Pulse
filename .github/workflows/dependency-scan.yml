@@ -2,9 +2,9 @@ name: Dependency and CVE Scan
 
 on:
   push:
-    branches: [ consumer-v1 ]
+    branches: [ test/sqlcipher-4.6.1-candidate ]
   pull_request:
-    branches: [ consumer-v1 ]
+    branches: [ test/sqlcipher-4.6.1-candidate ]
 
 permissions:
   contents: read

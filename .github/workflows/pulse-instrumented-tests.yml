@@ -8,16 +8,17 @@ name: Pulse Instrumented Tests
 # which would slow down every push's fast build/lint/unit-test feedback loop
 # if merged into that job. Runs in parallel with pulse-ci.yml instead.
 #
-# No continue-on-error anywhere in this workflow, on purpose — per INV-010
-# (Architecture-Contract-v3-DRAFT.md §7), a required security test may not
-# be advisory. pulse-ci.yml's JVM unit-test step still has continue-on-error
-# set (Phase 5.1, tracked as open); this workflow does not repeat that gap.
+# No continue-on-error anywhere in this workflow, on purpose: a required
+# security test may not be advisory (the pre-rollover contract called this
+# INV-010; that file is archived under docs/archive/). No workflow in this
+# repository currently uses continue-on-error; the earlier note here saying
+# pulse-ci.yml's unit-test step still had it was stale and has been removed.
 
 on:
   push:
-    branches: [ consumer-v1 ]
+    branches: [ test/sqlcipher-4.6.1-candidate ]
   pull_request:
-    branches: [ consumer-v1 ]
+    branches: [ test/sqlcipher-4.6.1-candidate ]
 
 permissions:
   contents: read

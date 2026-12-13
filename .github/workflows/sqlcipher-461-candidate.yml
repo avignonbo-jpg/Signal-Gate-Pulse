@@ -2,7 +2,7 @@ name: SQLCipher 4.6.1 Candidate Validation
 
 on:
   pull_request:
-    branches: [ consumer-v1 ]
+    branches: [ test/sqlcipher-4.6.1-candidate ]
   workflow_dispatch:
 
 permissions:

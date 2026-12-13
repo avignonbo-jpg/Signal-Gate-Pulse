@@ -1,0 +1,32 @@
+name: Governance Tests
+
+# Shell tests for the ledger/SoT recording tools, the AndroidManifest register hook,
+# the document layout, and the workflow trigger rules. No Gradle, no emulator.
+# Runs on the test bed only: nothing in this repository triggers on consumer-v1.
+
+on:
+  push:
+    branches: [ test/sqlcipher-4.6.1-candidate ]
+  pull_request:
+    branches: [ test/sqlcipher-4.6.1-candidate ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  governance-tests:
+    name: Governance scripts and workflow trigger rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Workflow trigger rules
+        run: bash scripts/check-workflow-branches.sh
+      - name: Contract consistency
+        run: bash scripts/check-contract.sh
+      - name: Governance shell tests
+        run: bash scripts/tests/run-all.sh
