@@ -1,0 +1,778 @@
+# SignalGate Pulse Build Plan
+
+
+> **Revision note.** Steps SG-0.1 to SG-9.3 were written against commit `afaa165` (see below).
+> Phase 10 was added after checking the Development Programme documents against this branch's source.
+> Task status is not tracked in this file; the ledger is the record of what was done.
+
+## Baseline and planning rules
+
+This plan targets repository `avignonbo-jpg/Signal-Gate-Pulse`, branch `test/sqlcipher-4.6.1-candidate`, commit `afaa165a20bdcf12f17cfea16ba3fdb9613967ad`. The Android project is `android/` with one included Gradle module, `:app`, namespace `com.signalgate.pulse`, Pulse application ID `com.signalgate.multipoint.pulse`, minSdk 29, targetSdk 35, AGP 8.7.0, Kotlin 1.9.24, and Gradle wrapper declaration 8.9. The plan preserves this commit as historical evidence and treats source declarations, test inventories, CI records, documentation, and runtime observations as different evidence classes. [S1-003, S1-007–S1-029, AC-006, AC-014, AC-047]
+
+The live-code verification used a clean clone checked out at the pinned commit. It inspected only nested project paths under `android/` and `.github/`; branch-root file contents were not opened or used. The live tree confirmed `android/settings.gradle` includes only `:app`, 139 Kotlin source/test files are present under `android/app/src`, 52 files are named as tests, the source manifest contains five components and eleven permissions, and the source XML declares backup exclusions and cleartext denial. These checks confirm the snapshot identity and nested implementation paths; they do not replace Gradle execution, merged-manifest inspection, instrumented execution, device testing, endpoint retrieval, or repository-settings inspection. [S1-003, S1-007–S1-008, S2 coverage, S6 coverage, S16 NV-001–NV-012, AC-006, AC-023, AC-031, AC-050]
+
+Every step below is intended to be one independently mergeable change or one independently mergeable evidence change. A step is not complete because its source file exists. A test inventory is not a test result. A declared dependency, source manifest, or workflow definition is not runtime or repository-settings evidence. [AC-006, AC-047, AC-050, AC-054]
+
+## Phase 0 — Baseline freeze and reproducible build
+
+### SG-0.1 Freeze the audited baseline and evidence boundary
+
+- **Goal:** Make the pinned snapshot reproducible and prevent root-document contents from entering the evidence set.
+- **Preconditions:** The repository is checked out at `afaa165a20bdcf12f17cfea16ba3fdb9613967ad`; the working tree is available for read-only inspection.
+- **Exact tasks:** Record commit SHA, branch label, repository URL, Android project path, included module graph, Java/Gradle declarations, and the exact commands used for nested inspection. Add an evidence manifest that lists source, test-source, CI, documentation, and runtime evidence separately. Do not read or cite branch-root files. Preserve the original snapshot hash and do not rewrite historical evidence.
+- **Files/modules touched:** Evidence bundle outside the application source; `android/settings.gradle`; nested `android/build.gradle`; nested `android/gradle/wrapper/gradle-wrapper.properties`; `.github/workflows/*` only for inventory.
+- **Contract rules satisfied:** AC-006, AC-014, AC-047, AC-050, AC-057.
+- **Gap-register items closed:** Establishes the evidence control needed for NV-008 and NV-012; it does not close either item because root-file inspection remains excluded.
+- **Tests to write first (TDD):** A script test that fails if the evidence manifest’s commit differs from `afaa165a20bdcf12f17cfea16ba3fdb9613967ad`; a path-scope test that fails if a branch-root file is read.
+- **Verification commands:** `git rev-parse HEAD`; `git ls-tree -r --name-only HEAD | awk '/^(android\\/|\\.github\\/)/'`; `git diff --check`; `find android -type f | sort`.
+- **CI gate:** Evidence-scope and exact-SHA checks pass before any implementation branch is opened.
+- **Security checks (MASVS refs):** MASVS-CODE evidence provenance; MASVS-RESILIENCE baseline reproducibility; preserve the commit and artifact hashes under AC-057.
+- **Rollback:** Delete the new evidence manifest and restore the working tree to the pinned commit; retain the original baseline hash.
+- **Definition of Done:** A reviewer can reproduce the scope and identity without opening a root document, and every later result names its exact commit and evidence class.
+- **Estimated size:** S.
+- **Source of fact:** S1-003, S1-006–S1-008, S16 NV-008, S16 NV-012. **AC citations:** AC-006, AC-014, AC-047, AC-050, AC-057.
+
+### SG-0.2 Investigate the resolved dependency graph before changing dependencies
+
+- **Goal:** Close the unresolved dependency-resolution blockers before supply-chain changes or runtime claims.
+- **Preconditions:** SG-0.1 is complete; a working Gradle 8.9 execution environment is available.
+- **Exact tasks:** Run dependency reports for compile, runtime, test, and androidTest configurations. Capture transitive versions, substitutions, local JAR inputs, repositories, and failures. Compare resolved SQLCipher, Room, SQLite, Kotlin, Koin, WorkManager, Compose, and test dependencies with declarations. Do not describe declared versions as resolved versions until reports are retained.
+- **Files/modules touched:** Evidence bundle; optionally nested `android/app/build.gradle` only if a reproducible dependency-control change is required.
+- **Contract rules satisfied:** AC-045, AC-046, AC-057.
+- **Gap-register items closed:** NV-001, NV-008 remains open.
+- **Tests to write first (TDD):** A report-presence test that requires all four configuration reports and rejects an empty or failed configuration report.
+- **Verification commands:** `cd android && ./gradlew :app:dependencies --configuration pulseDebugCompileClasspath`; repeat for `pulseDebugRuntimeClasspath`, `testPulseDebugUnitTestCompileClasspath`, and `pulseDebugAndroidTestCompileClasspath`; archive `--scan` output only if approved by repository policy.
+- **CI gate:** The dependency-report job passes and uploads immutable reports keyed by commit SHA.
+- **Security checks (MASVS refs):** MASVS-CODE dependency integrity and provenance; confirm no unreviewed substitution or unversioned local JAR enters a shipped variant.
+- **Rollback:** Revert only dependency-control edits; retain the failed report and its SHA rather than replacing it.
+- **Definition of Done:** Four configuration reports are reproducible, archived, and reviewed; the plan records declared versus resolved coordinates separately.
+- **Estimated size:** M.
+- **Source of fact:** DEP-001–DEP-047, DEP-R-001–DEP-R-005, S16 NV-001. **AC citations:** AC-045, AC-046, AC-057.
+
+### SG-0.3 Investigate merged manifests and release variant behavior
+
+- **Goal:** Establish the shipped debug and release component, permission, backup, debuggability, and application-ID behavior.
+- **Preconditions:** SG-0.1 is complete; Gradle can execute the Pulse variants.
+- **Exact tasks:** Generate Pulse debug and release manifests. Inspect exported components, intent filters, permissions, providers, backup attributes, network security configuration, application ID, and release debuggability. Compare merged output with the source manifest and record variant differences. Do not infer merged behavior from source XML alone.
+- **Files/modules touched:** Evidence bundle; `android/app/src/main/AndroidManifest.xml`; `android/app/src/main/res/xml/backup_rules.xml`; `android/app/src/main/res/xml/data_extraction_rules.xml`; `android/app/src/main/res/xml/network_security_config.xml`; `android/app/build.gradle` only for fixes.
+- **Contract rules satisfied:** AC-009, AC-010, AC-011, AC-029, AC-031, AC-048.
+- **Gap-register items closed:** NV-002 and NV-011.
+- **Tests to write first (TDD):** A manifest assertion test for every exported component, required permission, backup exclusion, `cleartextTrafficPermitted=false`, and release debuggability.
+- **Verification commands:** `cd android && ./gradlew :app:processPulseDebugMainManifest :app:processPulseReleaseMainManifest :app:assemblePulseDebug :app:assemblePulseRelease`; inspect `app/build/intermediates/merged_manifests/*/AndroidManifest.xml`.
+- **CI gate:** Both variant manifest assertions and both variant assembly tasks pass.
+- **Security checks (MASVS refs):** MASVS-PLATFORM exported components, permissions, deep links, backups; MASVS-PRIVACY backup/data extraction; MASVS-NETWORK cleartext denial.
+- **Rollback:** Revert manifest or Gradle changes; retain generated manifests as evidence of the failed or previous build.
+- **Definition of Done:** Debug and release merged manifests are archived and independently reviewed, and release signing/debuggability behavior is explicitly known.
+- **Estimated size:** M.
+- **Source of fact:** M-001–M-011, CMP-001–CMP-005, S6 application/backup/network evidence, S16 NV-002, S16 NV-011. **AC citations:** AC-009, AC-010, AC-011, AC-029, AC-031, AC-048.
+
+### SG-0.4 Investigate pinned-commit instrumented execution and device behavior
+
+- **Goal:** Produce the missing runtime evidence before claiming persistence, SQLCipher, timing, Telecom, or Android-platform correctness.
+- **Preconditions:** SG-0.1 and SG-0.3 are complete; an API-appropriate emulator and, for final timing evidence, a representative physical device are available.
+- **Exact tasks:** Run the connected Pulse debug Android test task at the pinned commit. Capture XML reports, emulator API/configuration, logcat, and skipped/failing tests. Run SQLCipher, migration, Bloom authority, post-commit ordering, startup timing, and permission-flow tests. Separately execute Telecom callback tests on representative Android/OEM environments and record callback timing and behavior.
+- **Files/modules touched:** Evidence bundle; existing `androidTest` sources; add only focused tests required by failures.
+- **Contract rules satisfied:** AC-001, AC-004, AC-015–AC-018, AC-021–AC-023, AC-030, AC-032, AC-036, AC-051, AC-053.
+- **Gap-register items closed:** NV-003, NV-004, NV-005, NV-010.
+- **Tests to write first (TDD):** Test-run completeness check requiring nonzero discovered tests, XML result files, exact SHA, device/API identity, and separate skipped/failure counts.
+- **Verification commands:** `cd android && ./gradlew :app:connectedPulseDebugAndroidTest`; archive `app/build/outputs/androidTest-results/connected/*`, `app/build/reports/androidTests/connected/*`, and logcat.
+- **CI gate:** The emulator job passes with discovered and executed test counts matching the XML reports; device evidence is attached for release readiness.
+- **Security checks (MASVS refs):** MASVS-STORAGE, MASVS-CRYPTO, MASVS-RESILIENCE, MASVS-PLATFORM; preserve runtime evidence under AC-023 and AC-057.
+- **Rollback:** No production rollback; quarantine failed evidence and revert only test harness changes.
+- **Definition of Done:** Runtime claims are either evidenced on the pinned commit or remain explicitly open with a recorded failure and environment.
+- **Estimated size:** L.
+- **Source of fact:** T-003–T-011, S16 NV-003–NV-005, S16 NV-010, AC Appendix C. **AC citations:** AC-001, AC-004, AC-015–AC-018, AC-021–AC-023, AC-030, AC-032, AC-036, AC-051, AC-053.
+
+### SG-0.5 Investigate remote-source availability and freshness
+
+- **Goal:** Determine whether FTC/FCC endpoints are reachable, secure, current, valid, partial, stale, or unavailable.
+- **Preconditions:** The endpoint URLs and retrieval code are identified in nested source; controlled network access and a capture location are available.
+- **Exact tasks:** Retrieve the FTC mirror manifest/payload and FCC endpoint through the production client or a controlled equivalent. Record URL, response status, retrieval time, TLS result, content hash, freshness metadata, signature/manifest age, malformed/partial behavior, and failure mapping. Do not equate a successful HTTP response with current source data.
+- **Files/modules touched:** Evidence bundle; `ReliableSourceManager.kt`; source-authenticity validators and tests; no endpoint declaration is changed without a separate design review.
+- **Contract rules satisfied:** AC-024–AC-028, AC-056.
+- **Gap-register items closed:** NV-006.
+- **Tests to write first (TDD):** Mock-server tests for unavailable, stale, malformed, partial, unsigned, invalid-signature, cleartext, and timeout responses.
+- **Verification commands:** Run the focused source-manager test suite; run controlled retrieval with captured TLS and response metadata; run `:app:testPulseDebugUnitTest`.
+- **CI gate:** Network tests are deterministic against fixtures; live endpoint evidence is attached separately and never substitutes for fixture coverage.
+- **Security checks (MASVS refs):** MASVS-NETWORK transport security, endpoint freshness, artifact authenticity, retry behavior; MASVS-RESILIENCE outage and stale-data handling.
+- **Rollback:** Revert endpoint or parser changes; keep captured failure fixtures and metadata.
+- **Definition of Done:** Endpoint availability and freshness are reported as runtime evidence, and stale or invalid input cannot be presented as a successful current synchronization.
+- **Estimated size:** M.
+- **Source of fact:** SEC-005–SEC-007, SCR-015, S16 NV-006. **AC citations:** AC-024–AC-028, AC-056.
+
+### SG-0.6 Investigate repository rulesets and required checks
+
+- **Goal:** Verify branch protection independently of workflow definitions.
+- **Preconditions:** Repository settings read access is authorized.
+- **Exact tasks:** Inspect rulesets, required status checks, direct-push restrictions, review requirements, and branch patterns for the candidate and release branches. Compare required check names with actual workflow/job names. Record settings as repository-governance evidence, not source evidence.
+- **Files/modules touched:** Governance evidence bundle; no application source.
+- **Contract rules satisfied:** AC-047, AC-049, AC-057.
+- **Gap-register items closed:** NV-007.
+- **Tests to write first (TDD):** A governance consistency check that compares required check names with emitted CI check names.
+- **Verification commands:** Use the repository settings API or authorized GitHub CLI; archive ruleset JSON and check-run names with the exact commit.
+- **CI gate:** A protected branch cannot merge with a missing required check or a skipped release gate represented as success.
+- **Security checks (MASVS refs):** MASVS-CODE supply-chain governance; preserve incident and release evidence under AC-057.
+- **Rollback:** Restore prior ruleset settings if a change was made accidentally; retain before/after JSON.
+- **Definition of Done:** Required checks and branch restrictions are recorded and match the release gate names.
+- **Estimated size:** S.
+- **Source of fact:** W-001–W-011, S16 NV-007. **AC citations:** AC-047, AC-049, AC-057.
+
+## Phase 1 — Supply chain and CI hardening
+
+### SG-1.1 Make dependency integrity reproducible
+
+- **Goal:** Add explicit, reviewable controls for dependency provenance and resolution.
+- **Preconditions:** SG-0.2 has produced the resolved graph; root-level dependency configuration remains out of scope unless separately authorized.
+- **Exact tasks:** Choose and document the approved control for the nested Android scope: dependency locking, verification metadata, or an equivalent reproducible mechanism. Eliminate or explicitly attest local unversioned JAR inputs. Add a CI check that fails on unexpected resolution or unreviewed substitutions. Preserve declared and resolved reports together.
+- **Files/modules touched:** `android/app/build.gradle`; nested Gradle configuration; CI workflow under `.github/workflows/`; dependency evidence.
+- **Contract rules satisfied:** AC-045, AC-046, AC-047.
+- **Gap-register items closed:** Converts NV-001 evidence into a maintained control; NV-008 remains open.
+- **Tests to write first (TDD):** Dependency-lock/report diff test; forbidden-unreviewed-coordinate test; local-JAR provenance test.
+- **Verification commands:** `cd android && ./gradlew :app:dependencies --configuration pulseDebugRuntimeClasspath`; repeat the report after a clean checkout; run the new integrity task.
+- **CI gate:** Dependency resolution is reproducible and the integrity task fails on drift.
+- **Security checks (MASVS refs):** MASVS-CODE dependency integrity and build configuration.
+- **Rollback:** Revert lock/verification metadata and CI changes as one commit if legitimate resolution cannot be reproduced; retain reports.
+- **Definition of Done:** A clean checkout produces the same approved graph and CI rejects unreviewed dependency changes.
+- **Estimated size:** L.
+- **Source of fact:** DEP-R-001–DEP-R-005, S3.2. **AC citations:** AC-045, AC-046, AC-047.
+
+### SG-1.2 Make CI provenance and release execution explicit
+
+- **Goal:** Prevent the successful debug job from masking a skipped release job or unexecuted instrumented tests.
+- **Preconditions:** SG-0.4 and SG-0.6 have established task names and repository rules.
+- **Exact tasks:** Split debug, release, and instrumented outcomes in CI summaries. Make release artifact generation run on the intended release branch or an explicit release workflow. Upload commit SHA, workflow, job, task, test XML, merged manifests, dependency reports, APK/AAB hashes, signing metadata, and skipped-job status. Fail the release gate when any critical verification item is missing.
+- **Files/modules touched:** `.github/workflows/pulse-ci.yml`; instrumented and release workflows under `.github/workflows/`; evidence scripts and artifact manifests.
+- **Contract rules satisfied:** AC-047, AC-048, AC-050, AC-051, AC-057.
+- **Gap-register items closed:** AC-048 NON-COMPLIANT; NV-003 and NV-011 once execution evidence is attached.
+- **Tests to write first (TDD):** CI summary test that rejects skipped release as success; artifact-manifest test that requires exact SHA and task outcome.
+- **Verification commands:** Validate workflow YAML; run `:app:testPulseDebugUnitTest`, `:app:lintPulseDebug`, `:app:assemblePulseDebug`, `:app:assemblePulseRelease`, and `:app:connectedPulseDebugAndroidTest` in the appropriate jobs.
+- **CI gate:** Debug, release, and instrumented results are separate, required, and traceable.
+- **Security checks (MASVS refs):** MASVS-CODE release integrity; MASVS-PLATFORM merged-manifest evidence; MASVS-STORAGE/CRYPTO runtime artifact checks.
+- **Rollback:** Revert workflow changes while retaining the previous workflow result; do not relabel a skipped job.
+- **Definition of Done:** A green required-check set proves exactly which jobs ran, which were skipped, and which artifacts were produced.
+- **Estimated size:** M.
+- **Source of fact:** W-006–W-011, S4 CI result, S12 execution evidence, AC Appendix C. **AC citations:** AC-047, AC-048, AC-050, AC-051, AC-057.
+
+### SG-1.3 Correct audit and documentation evidence labels
+
+- **Goal:** Remove false `VERIFIED-BY-CODE` implications and stale counts from the audit trail.
+- **Preconditions:** SG-0.1 evidence classes are defined.
+- **Exact tasks:** Correct K-060 and K-102 package values, repair K-039’s malformed row, reclassify S1-001, S1-005, and S1-015 evidence wording, and label the historical test register separately from current source counts and executed results. Update stale Room schema and migration comments and the PrecedenceEngine KDoc after the active path is confirmed.
+- **Files/modules touched:** The SoT/audit artifact; nested `android/app/build.gradle` comments; `SignalGateDatabase.kt`; `PrecedenceEngine.kt`; related evidence records.
+- **Contract rules satisfied:** AC-006, AC-020, AC-038, AC-040, AC-052, AC-054.
+- **Gap-register items closed:** AC-006 NON-COMPLIANT; AC-020 NON-COMPLIANT; AC-040 NON-COMPLIANT; AC-052 NON-COMPLIANT.
+- **Tests to write first (TDD):** Audit-schema parser test; package/path consistency test; test-count labeling test; comment-to-code version check.
+- **Verification commands:** `grep -RIn 'PrecedenceEngine\|evaluateIncomingCall' android/app/src/main`; compare `SignalGateDatabase` version, migration declarations, and `android/app/schemas/*.json`; recalculate source annotations without calling them passes.
+- **CI gate:** Audit validation and architecture-drift checks pass.
+- **Security checks (MASVS refs):** MASVS-CODE static analysis and evidence integrity; no dead-code or runtime-security claim is made from grep alone.
+- **Rollback:** Revert documentation/comment edits while preserving corrected evidence in a separate versioned artifact.
+- **Definition of Done:** Every audit claim names its evidence class, package rows are parseable, test counts have a measurement basis, and active screening ownership is accurately documented.
+- **Estimated size:** S.
+- **Source of fact:** S2 K-039, K-060, K-102; S12; S13; S14 D-001–D-006; verification report corrections. **AC citations:** AC-006, AC-020, AC-038, AC-040, AC-052, AC-054.
+
+## Phase 2 — Architecture skeleton and module boundaries
+
+### SG-2.1 Enforce the actual single-module layered boundaries
+
+- **Goal:** Keep the one-module project layered by package and prevent UI or DAO shortcuts from becoming policy boundaries.
+- **Preconditions:** SG-1.3 confirms active production call sites and corrected documentation.
+- **Exact tasks:** Define allowed dependencies among `ui`, `logic`, `database`, `data`, `security`, `platform`, and `workers`. Require screening decisions to flow through `CallScreeningEngine`/`DataSourceRepository`; require persistence mutations to flow through repositories/use cases; keep Koin registration consistent with lifecycle semantics. Do not describe the project as multi-module.
+- **Files/modules touched:** `android/settings.gradle`; `android/app/src/main/java/com/signalgate/pulse/di/AppModule.kt`; repository/use-case packages; UI call sites; architecture test source.
+- **Contract rules satisfied:** AC-012–AC-014, AC-038–AC-040.
+- **Gap-register items closed:** AC-012 and AC-013 after call-site tests pass; AC-038 and AC-040 after the PrecedenceEngine discrepancy is resolved or explicitly documented as non-production.
+- **Tests to write first (TDD):** Architecture dependency test; direct UI-to-DAO search test; DI graph test; actual-entry-point test for the active screening engine.
+- **Verification commands:** `:app:testPulseDebugUnitTest`; static dependency scan; `grep`/AST check for UI imports of DAOs and production callers of `evaluateIncomingCall`.
+- **CI gate:** Architecture drift and Koin graph tests pass on every change.
+- **Security checks (MASVS refs):** MASVS-AUTH mutation boundaries; MASVS-CODE static architecture review.
+- **Rollback:** Revert enforcement rules separately from refactors; retain any newly exposed violation as a failing gate.
+- **Definition of Done:** Security decisions and database mutations have one enforceable owner layer, and the project remains accurately described as one Gradle module.
+- **Estimated size:** M.
+- **Source of fact:** S1-008, DI-001–DI-006, K-040, K-049, K-054, K-056, S13 DC-005, S14 D-006. **AC citations:** AC-012–AC-014, AC-038–AC-040.
+
+### SG-2.2 Make the authoritative decision boundary explicit
+
+- **Goal:** Establish Room as the sole persisted decision authority and Bloom as a pre-query optimization.
+- **Preconditions:** SG-2.1 is complete; existing Bloom and repository tests are identified.
+- **Exact tasks:** Define a decision API whose final result comes from Room-backed repository queries. Keep Bloom false positives on the Room path and make Bloom false negatives unable to authorize an allow without the required authoritative check. Make write-side index updates occur only after the Room transaction commits and support rehydration from persisted data.
+- **Files/modules touched:** `DataSourceRepository.kt`; `DatabaseDAOs.kt`; `BloomFilterEngine.kt`; `SignalGateDatabase.kt`; repository instrumented tests.
+- **Contract rules satisfied:** AC-001, AC-004, AC-036.
+- **Gap-register items closed:** AC-001, AC-004, AC-036 after instrumented execution; no source-only closure is acceptable.
+- **Tests to write first (TDD):** Bloom false-positive, false-negative, stale-index, missing-index, failed-write, post-commit, and concurrent-read tests.
+- **Verification commands:** `:app:connectedPulseDebugAndroidTest --tests '*BloomAuthoritativeDecisionTest'`; `--tests '*BloomPostCommitOrderingTest'`; inspect Room state before and after failed transactions.
+- **CI gate:** All authority and ordering tests execute and pass on the pinned commit and every implementation commit.
+- **Security checks (MASVS refs):** MASVS-AUTH decision integrity; MASVS-RESILIENCE concurrency and rollback behavior.
+- **Rollback:** Revert index-ordering changes while retaining the failing regression test; never restore a cache-only decision path.
+- **Definition of Done:** No derived structure can independently authorize or reject a caller, and the ordering invariant is executable.
+- **Estimated size:** L.
+- **Source of fact:** SCR-007–SCR-009, DBE-001–DBE-002, DAO-001–DAO-002, T-007–T-010. **AC citations:** AC-001, AC-004, AC-036.
+
+## Phase 3 — Data layer: Room, migrations, encryption, settings
+
+### SG-3.1 Repair Room schema evidence and migration coverage
+
+- **Goal:** Make schema version 4, migrations 1→2→3→4, and exported schema artifacts consistent and executable.
+- **Preconditions:** SG-0.4 has a working instrumented test environment; SG-1.3 has corrected stale comments.
+- **Exact tasks:** Repair stale schema/migration comments. Verify each historical schema JSON loads through `MigrationTestHelper`. Test preservation of sources, rules, settings, sync history, pending cards, and call history. Test migration failure behavior and ensure no implicit destructive fallback is introduced.
+- **Files/modules touched:** `SignalGateDatabase.kt`; migration code; `android/app/schemas/1.json` through `4.json`; `android/app/build.gradle`; `MigrationTest.kt`.
+- **Contract rules satisfied:** AC-019, AC-020, AC-050, AC-051.
+- **Gap-register items closed:** AC-019 BLOCKED-ON-VERIFICATION; AC-020 NON-COMPLIANT.
+- **Tests to write first (TDD):** One test per historical upgrade path, schema equality test, data-preservation test, failure/rollback test.
+- **Verification commands:** `:app:connectedPulseDebugAndroidTest --tests '*MigrationTest'`; schema-generation task; compare generated and checked-in JSON files.
+- **CI gate:** Migration and schema checks pass with no untracked schema output.
+- **Security checks (MASVS refs):** MASVS-STORAGE data integrity and migration safety.
+- **Rollback:** Revert migration/schema changes together; never ship a schema version without its exported artifact and test path.
+- **Definition of Done:** Every supported prior schema upgrades deterministically to version 4 with preserved data and reviewed failure behavior.
+- **Estimated size:** M.
+- **Source of fact:** DBE-001–DBE-006, S7 Room inventory, D-001–D-002, S16 NV-003. **AC citations:** AC-019, AC-020, AC-050, AC-051.
+
+### SG-3.2 Verify SQLCipher runtime and Keystore invalidation behavior
+
+- **Goal:** Prove encryption at rest and safe key handling rather than relying on configuration declarations.
+- **Preconditions:** SG-0.4 has an emulator/device and SG-0.2 has resolved SQLCipher/SQLite coordinates.
+- **Exact tasks:** Open the production `SecureDatabase` path, inspect the database file and incorrect-passphrase behavior, test creation/retrieval of the wrapped passphrase, simulate or induce key invalidation, and verify the app emits a security event or controlled reset without plaintext fallback. Record device/API and Keystore security level.
+- **Files/modules touched:** `SecureDatabase.kt`; `SecurityUtils.kt`; `KeystoreInvalidatedException.kt`; `DatabaseResetEvent.kt`; `SecurityUtilsInstrumentedTest.kt`; runtime evidence.
+- **Contract rules satisfied:** AC-021–AC-023, AC-056–AC-057.
+- **Gap-register items closed:** NV-005; AC-021, AC-022, AC-023 after runtime evidence.
+- **Tests to write first (TDD):** Wrong-key open test; file-at-rest test; key invalidation test; recovery-without-plaintext test; secure-prefs exclusion test.
+- **Verification commands:** `:app:connectedPulseDebugAndroidTest --tests '*SqlCipherInstrumentedTest' --tests '*SecurityUtilsInstrumentedTest'`; inspect database bytes only in the controlled test fixture; record Keystore key characteristics.
+- **CI gate:** Instrumented tests pass and runtime evidence is attached; a source-only green build is insufficient.
+- **Security checks (MASVS refs):** MASVS-STORAGE and MASVS-CRYPTO; verify AC-023 evidence boundaries.
+- **Rollback:** Revert key-handling changes and invalidate test data; never add an unencrypted fallback to recover a failed key.
+- **Definition of Done:** Runtime encryption, wrong-key rejection, key invalidation, and safe recovery are evidenced on a named environment.
+- **Estimated size:** L.
+- **Source of fact:** SEC-003–SEC-004, SEC-016, K-034–K-035, K-058–K-059, T-006, T-011, S16 NV-005. **AC citations:** AC-021–AC-023, AC-056–AC-057.
+
+### SG-3.3 Make startup seeding timeout-safe
+
+- **Goal:** Prevent startup and screening from assuming required rows exist after the 2,000 ms initialization timeout.
+- **Preconditions:** Schema and encryption paths are stable; startup behavior is covered by a failing timeout test.
+- **Exact tasks:** Make initialization return an observable completed/partial/failed state. Define safe retry or recovery for partial seeding. Gate screening and source synchronization on required-source readiness or use a fail-closed result. Correct KDoc that describes completion as unconditional.
+- **Files/modules touched:** `MainApplication.kt`; `DatabaseInitializer.kt`; `AppModule.kt`; `SignalGateCallScreeningService.kt`; `StartupTimingTest.kt`; `DatabaseInitializerTest.kt`.
+- **Contract rules satisfied:** AC-003, AC-017, AC-037, AC-053, AC-056.
+- **Gap-register items closed:** AC-017 NON-COMPLIANT.
+- **Tests to write first (TDD):** Initialization timeout, partial seed, retry, missing-required-row, and screening-during-initialization tests.
+- **Verification commands:** `:app:testPulseDebugUnitTest --tests '*DatabaseInitializerTest'`; `:app:connectedPulseDebugAndroidTest --tests '*StartupTimingTest'`; cold-start timing capture.
+- **CI gate:** Startup tests pass with bounded timing and no path assumes seeding completed merely because it was attempted.
+- **Security checks (MASVS refs):** MASVS-RESILIENCE fail-closed startup; MASVS-STORAGE consistency.
+- **Rollback:** Revert readiness-gating changes while keeping timeout tests; do not restore an unconditional-success flag.
+- **Definition of Done:** A timeout or partial initialization is visible, safe, and cannot produce an unsafe allow or invalid sync state.
+- **Estimated size:** M.
+- **Source of fact:** K-033, K-015, S14 D-004, S16 NV-004, SCR-003–SCR-005. **AC citations:** AC-003, AC-017, AC-037, AC-053, AC-056.
+
+### SG-3.4 Verify settings as persisted policy, not UI-local state
+
+- **Goal:** Keep onboarding, heuristics, source IDs, and display settings consistent across restart and migration.
+- **Preconditions:** SG-3.1 has migration coverage; repository boundaries are enforced.
+- **Exact tasks:** Define defaults and invalid-value handling for all eleven setting identifiers. Test persistence, restart reload, migration, missing-value fallback, and setting-read failure. Ensure heuristics mode failure uses the documented safe BALANCED behavior and does not silently alter source enablement or precedence.
+- **Files/modules touched:** `SettingKeys.kt`; `SettingRepository.kt`; `OnboardingViewModel.kt`; `DashboardViewModel.kt`; `SettingsViewModel.kt`; settings tests.
+- **Contract rules satisfied:** AC-002, AC-013, AC-019, AC-043.
+- **Gap-register items closed:** Contributes to AC-019 and AC-043 verification.
+- **Tests to write first (TDD):** Round-trip setting tests; invalid/default tests; restart tests; setting-read exception tests.
+- **Verification commands:** `:app:testPulseDebugUnitTest --tests '*SettingRepositoryTest' --tests '*OnboardingViewModelEulaTest'`; migration tests.
+- **CI gate:** Settings tests pass and mutations remain repository-bound.
+- **Security checks (MASVS refs):** MASVS-STORAGE and MASVS-AUTH for policy persistence.
+- **Rollback:** Revert setting schema/logic changes with their migration; preserve failed fixtures.
+- **Definition of Done:** Persisted settings are deterministic, versioned, and cannot create an untested screening-policy change.
+- **Estimated size:** M.
+- **Source of fact:** SET-001–SET-011, K-043, K-078–K-086, T-029, T-047. **AC citations:** AC-002, AC-013, AC-019, AC-043.
+
+## Phase 4 — Source lifecycle state machines
+
+### SG-4.1 Encode the four source lifecycle state machines
+
+- **Goal:** Make creation, enabled state, synchronization eligibility, freshness, and deletion explicit for Manual, Contacts, FTC, and FCC sources.
+- **Preconditions:** SG-3.1 and SG-3.4 are complete; authoritative repository boundaries are enforced.
+- **Exact tasks:** Define legal transitions and invalid transitions for each source type. Separate existence from enablement, synchronization eligibility, successful sync, and freshness verification. Preserve protected federal rows and the distinct Contacts import boundary. Expose transition outcomes to callers without relying on UI control visibility.
+- **Files/modules touched:** `SourceLifecycleState.kt`; `DatabaseEntities.kt`; `DatabaseInitializer.kt`; `ReliableSourceManager.kt`; `DataSourceRepository.kt`; `SecurityRuleRepository.kt`; lifecycle tests.
+- **Contract rules satisfied:** AC-005, AC-012–AC-013, AC-033–AC-034, AC-042–AC-043.
+- **Gap-register items closed:** AC-005, AC-033, AC-034, AC-042, AC-043 after executed transition coverage.
+- **Tests to write first (TDD):** A transition matrix test for each of the four rows, disabled filtering, protected deletion, re-enable, failed sync, stale sync, and freshness-unknown states.
+- **Verification commands:** `:app:testPulseDebugUnitTest --tests '*ReliableSourceManager*' --tests '*DataSourceRepository*' --tests '*SecurityRuleRepository*'`; instrumented persistence tests for transaction behavior.
+- **CI gate:** All legal/illegal transitions pass at the enforcing repository/domain layer.
+- **Security checks (MASVS refs):** MASVS-AUTH protected mutation; MASVS-NETWORK source freshness; MASVS-PRIVACY state accuracy.
+- **Rollback:** Revert state-machine changes with persisted schema changes; do not re-enable generic deletion of protected sources.
+- **Definition of Done:** Source existence never implies enabled or sync-eligible, and UI state is derived from persisted lifecycle state.
+- **Estimated size:** L.
+- **Source of fact:** SRC-001–SRC-004, K-040, K-051, K-055–K-056, T-027–T-043. **AC citations:** AC-005, AC-012–AC-013, AC-033–AC-034, AC-042–AC-043.
+
+### SG-4.2 Enforce Contacts import and protected-source mutation boundaries
+
+- **Goal:** Prevent contact import or generic repository calls from mutating federal source rows or bypassing protected deletion policy.
+- **Preconditions:** SG-4.1 has a source type/state model.
+- **Exact tasks:** Route Contacts through `addContactsAllowBatch`; reject source-type mismatches; enforce protected deletion below the UI; test duplicate, partial, empty, and oversized imports; keep individual manual entry mutation distinct from batch import.
+- **Files/modules touched:** `ContactsRepository.kt`; `ContactsViewModel.kt`; `SecurityRuleRepository.kt`; `DataSourceRepository.kt`; `SourcesViewModel.kt`; repository tests.
+- **Contract rules satisfied:** AC-013, AC-033, AC-034, AC-042.
+- **Gap-register items closed:** AC-033, AC-034, AC-042.
+- **Tests to write first (TDD):** Contact batch boundary test; duplicate/partial import test; protected-source direct mutation test; UI-independent deletion rejection test.
+- **Verification commands:** `:app:testPulseDebugUnitTest --tests '*SecurityRuleRepositoryContactImportBoundaryTest' --tests '*SecurityRuleRepositoryMutationBoundaryTest' --tests '*DataSourceRepositoryDeletionTest'`; instrumented direct-mutation test.
+- **CI gate:** No prohibited mutation is possible through UI, repository, or import paths.
+- **Security checks (MASVS refs):** MASVS-AUTH authorization boundary and mutation integrity.
+- **Rollback:** Revert only import/deletion changes; preserve tests that block the old unsafe path.
+- **Definition of Done:** Contacts import and protected-source deletion policies are enforced below the UI and are regression-tested.
+- **Estimated size:** M.
+- **Source of fact:** SRC-001–SRC-004, T-027–T-028, T-041–T-042. **AC citations:** AC-013, AC-033, AC-034, AC-042.
+
+## Phase 5 — Screening pipeline with `isEnabled` and fail-closed behavior
+
+### SG-5.1 Write the complete decision-precedence matrix first
+
+- **Goal:** Lock deterministic screening order before implementation changes.
+- **Preconditions:** SG-2.2 authoritative decision boundary and SG-4.1 source states are complete.
+- **Exact tasks:** Define tests for malformed handles, sanitization, Bloom admission, exact matches, pattern matches, conflicting source priorities, disabled sources, no-match gray-zone scores, setting-read failure, engine exceptions, timeout, and ordinary outcome mapping. State which source result wins and which cases produce ALLOW, SCREEN, or SECURITY_FAILURE.
+- **Files/modules touched:** New or expanded tests alongside `CallScreeningEngine`, `DataSourceRepository`, `SignalGateCallScreeningService`, `SettingKeys`, and `SecurityRuleRepository`.
+- **Contract rules satisfied:** AC-002, AC-003, AC-015, AC-035–AC-038.
+- **Gap-register items closed:** Establishes closure criteria for AC-002, AC-003, AC-015, AC-035, AC-037, AC-038.
+- **Tests to write first (TDD):** `CallScreeningEngineDecisionMatrixTest`; `CallScreeningEngineSecurityFailureTest`; repository precedence tests; service mapping/deadline/edge tests. Tests must fail or expose missing behavior before production edits.
+- **Verification commands:** `:app:testPulseDebugUnitTest --tests '*CallScreeningEngineDecisionMatrixTest' --tests '*CallScreeningEngineSecurityFailureTest' --tests '*ScreeningServiceCallResponseMappingTest' --tests '*ScreeningServiceDeadlineTest' --tests '*ScreeningServiceEdgeExecutionTest'`.
+- **CI gate:** The matrix is complete, executable, and all tests report separately as source, discovered, and passing counts.
+- **Security checks (MASVS refs):** MASVS-RESILIENCE fail-closed and deadline behavior; MASVS-AUTH decision integrity.
+- **Rollback:** Revert implementation changes, never the precedence tests; retain the matrix as the contract.
+- **Definition of Done:** Every ordinary and failure branch has a test with an expected Android response and callback consequence.
+- **Estimated size:** M.
+- **Source of fact:** SCR-001–SCR-015, T-014–T-017, T-032–T-033, S16 NV-003/NV-004. **AC citations:** AC-002, AC-003, AC-015, AC-035–AC-038.
+
+### SG-5.2 Enforce enabled-source filtering at every authoritative lookup
+
+- **Goal:** Ensure disabled sources cannot affect exact, pattern, Bloom, gray-zone, or sync decisions.
+- **Preconditions:** SG-5.1 tests exist and fail against any bypass.
+- **Exact tasks:** Keep `s.isEnabled = 1` in exact and pattern Room predicates. Ensure Bloom construction and rehydration represent only eligible rows or remain a non-authoritative optimization. Reject explicit sync of disabled federal sources and omit them from automatic bulk sync. Add a source-enabled snapshot to decision diagnostics without logging caller identity.
+- **Files/modules touched:** `DatabaseDAOs.kt`; `DataSourceRepository.kt`; `ReliableSourceManager.kt`; `SourceSyncUseCase.kt`; `SecurityRuleRepository.kt`; screening/lifecycle tests.
+- **Contract rules satisfied:** AC-001, AC-004–AC-005, AC-026, AC-035–AC-036.
+- **Gap-register items closed:** AC-005, AC-026, AC-035, AC-036 after executed tests.
+- **Tests to write first (TDD):** Exact disabled-source, pattern disabled-source, stale Bloom, explicit disabled sync, automatic disabled sync, and rehydration tests.
+- **Verification commands:** `:app:testPulseDebugUnitTest --tests '*ReliableSourceManagerDisabledSourceTest' --tests '*SourceSyncUseCaseTest'`; connected authority/order tests; inspect SQL predicates.
+- **CI gate:** No test can obtain a decision or sync side effect from a disabled source.
+- **Security checks (MASVS refs):** MASVS-AUTH source eligibility; MASVS-NETWORK sync policy; MASVS-RESILIENCE stale derived state.
+- **Rollback:** Revert query/index changes while retaining tests; do not remove the `isEnabled` predicate.
+- **Definition of Done:** `isEnabled` is enforced in every authoritative lookup and sync path, not only in UI or cache logic.
+- **Estimated size:** M.
+- **Source of fact:** SCR-007–SCR-010, SCR-015, SRC-001–SRC-004, T-035–T-039. **AC citations:** AC-001, AC-004–AC-005, AC-026, AC-035–AC-036.
+
+### SG-5.3 Enforce fail-closed screening and bounded callback timing
+
+- **Goal:** Ensure malformed input, exceptions, and deadline failures never silently become ALLOW and never block Telecom beyond the 3.5-second decision budget.
+- **Preconditions:** SG-5.1 and SG-5.2 tests exist; SG-3.3 startup readiness is observable.
+- **Exact tasks:** Keep malformed handle validation explicit. Keep the 3,500 ms decision timeout around the decision path. Map timeout, repository, engine, initialization, and unexpected exceptions to SECURITY_FAILURE. Emit the Telecom response before bounded non-cancellable persistence and best-effort UX. Bound persistence at 2,000 ms and distinguish failure events from ordinary outcomes.
+- **Files/modules touched:** `SignalGateCallScreeningService.kt`; `CallScreeningEngine.kt`; `ScreeningAction.kt`; `ScreeningDecision.kt`; service tests; diagnostics.
+- **Contract rules satisfied:** AC-003, AC-015–AC-018, AC-037, AC-053, AC-056.
+- **Gap-register items closed:** AC-003, AC-015, AC-016, AC-017, AC-037, AC-053, AC-056 after runtime evidence.
+- **Tests to write first (TDD):** Timeout injection, exception injection, malformed handle, callback-before-persistence timing, persistence stall, and no-ALLOW-on-failure tests.
+- **Verification commands:** `:app:testPulseDebugUnitTest --tests '*ScreeningServiceDeadlineTest' --tests '*ScreeningServiceTimingBudgetTest' --tests '*ScreeningServiceEdgeExecutionTest'`; connected cold-start and callback timing tests; capture log event classes without sensitive payloads.
+- **CI gate:** Unit and instrumented timing/failure tests pass; device timing evidence is retained for supported environments.
+- **Security checks (MASVS refs):** MASVS-RESILIENCE deadline/failure injection; MASVS-PRIVACY log minimization; MASVS-PLATFORM Telecom behavior.
+- **Rollback:** Revert service implementation but keep failure-path tests and the 3.5-second/2-second constants under review.
+- **Definition of Done:** Every decision-path failure produces an explicit security-failure response, callback timing is within budget, and post-response work cannot delay Telecom.
+- **Estimated size:** L.
+- **Source of fact:** SCR-001–SCR-005, SCR-011–SCR-014, S16 NV-003–NV-005. **AC citations:** AC-003, AC-015–AC-018, AC-037, AC-053, AC-056.
+
+## Phase 6 — Workers, notifications, and permissions
+
+### SG-6.1 Make WorkManager scheduling and sync outcomes testable
+
+- **Goal:** Preserve the declared 24-hour unique periodic sync policy while making retry and disabled-source behavior executable.
+- **Preconditions:** SG-4.1 and SG-5.2 source eligibility rules are complete.
+- **Exact tasks:** Keep `community_sync`, 24-hour periodic work, connected-network and not-low-battery constraints, `KEEP`, and 10-minute exponential backoff unless an approved policy changes. Test all-success, partial retry, exception failure, cancellation, boot, and package-replaced rescheduling. Ensure disabled sources are excluded.
+- **Files/modules touched:** `CommunitySyncWorker.kt`; `SyncBootReceiver.kt`; `AppModule.kt`; worker tests; manifest receiver declaration.
+- **Contract rules satisfied:** AC-026–AC-027, AC-039, AC-056.
+- **Gap-register items closed:** AC-027 and related AC-026 execution evidence.
+- **Tests to write first (TDD):** Work request/constraint/unique-name test; retry/backoff test; disabled-source test; boot/update reschedule test.
+- **Verification commands:** `:app:testPulseDebugUnitTest --tests '*CommunitySyncWorkerTest'`; WorkManager test driver; merged-manifest check for receiver.
+- **CI gate:** Worker unit tests and manifest checks pass; no duplicate periodic work is scheduled.
+- **Security checks (MASVS refs):** MASVS-NETWORK retry and transport; MASVS-RESILIENCE availability and bounded work.
+- **Rollback:** Revert scheduling changes while preserving unique-work policy tests.
+- **Definition of Done:** Scheduling, retry, cancellation, and eligibility behavior are all observable and deterministic.
+- **Estimated size:** M.
+- **Source of fact:** WK-001–WK-009, CMP-005, T-052, SCR-015. **AC citations:** AC-026–AC-027, AC-039, AC-056.
+
+### SG-6.2 Make notifications privacy-safe and outcome-accurate
+
+- **Goal:** Keep notification channels and actions useful without exposing caller identity or misrepresenting failures.
+- **Preconditions:** SG-5.3 defines ordinary and security-failure outcomes.
+- **Exact tasks:** Verify the three declared channels and importance levels. Ensure notification text, action receivers, haptics, and limiter behavior do not include caller numbers or raw call content. Test blocked, screened, allowed, sync-failure, and security-failure states separately. Keep `CallActionReceiver` non-exported.
+- **Files/modules touched:** `NotificationChannelManager.kt`; `PulseHapticsController.kt`; `PulseTriggerLimiter.kt`; `CallActionReceiver.kt`; notification tests; manifest.
+- **Contract rules satisfied:** AC-007–AC-009, AC-037, AC-055–AC-056.
+- **Gap-register items closed:** AC-007 NON-COMPLIANT and AC-055 NON-COMPLIANT after logging/notification review; AC-008 if diagnostic surfaces are included.
+- **Tests to write first (TDD):** Notification privacy test; action receiver access test; channel test; failure-state mapping test.
+- **Verification commands:** `:app:testPulseDebugUnitTest --tests '*NotificationPrivacyTest' --tests '*CallActionReceiverBehaviorTest'`; inspect release logs and notification payload fixtures.
+- **CI gate:** Sensitive values are absent from notification and action payload tests.
+- **Security checks (MASVS refs):** MASVS-PRIVACY, MASVS-PLATFORM exported-component access, MASVS-RESILIENCE failure visibility.
+- **Rollback:** Revert message/content changes; retain privacy tests as blockers.
+- **Definition of Done:** User-visible outcomes distinguish security failure from ordinary decisions without exposing sensitive caller data.
+- **Estimated size:** M.
+- **Source of fact:** NTF-001–NTF-003, SEC-009–SEC-011, T-012–T-013, K-074–K-077. **AC citations:** AC-007–AC-009, AC-037, AC-055–AC-056.
+
+### SG-6.3 Verify and minimize permission flows
+
+- **Goal:** Ensure each declared permission has a concrete purpose, correct denial behavior, and tested user-facing rationale.
+- **Preconditions:** SG-0.3 merged manifest evidence exists; onboarding and permission screens are stable.
+- **Exact tasks:** Map all eleven permissions to features. Test first request, denial, permanent denial, revocation after grant, restricted state, Android API differences, and return-from-settings recheck. Add rationale behavior where required by the product policy and ensure no unused permission is retained.
+- **Files/modules touched:** `AndroidManifest.xml`; `OnboardingWizardScreen.kt`; `PermissionSettingsScreen.kt`; `PermissionStatus.kt`; permission UI tests.
+- **Contract rules satisfied:** AC-029–AC-031, AC-044.
+- **Gap-register items closed:** NV-010; AC-029, AC-030, AC-031, AC-044.
+- **Tests to write first (TDD):** Permission matrix tests for every permission state and representative API levels; accessibility semantics tests for request/rationale controls.
+- **Verification commands:** `:app:connectedPulseDebugAndroidTest`; UI automation for permission settings; merged debug/release manifest inspection.
+- **CI gate:** Permission tests pass on the supported emulator matrix; release manifest has no unintended permission or debug behavior.
+- **Security checks (MASVS refs):** MASVS-PLATFORM permissions and component exposure; MASVS-AUTH least privilege.
+- **Rollback:** Revert permission additions/removals with their UI changes; do not add speculative foreground or overlay permissions.
+- **Definition of Done:** Every permission has a documented purpose and tested success, denial, revocation, and restricted behavior.
+- **Estimated size:** L.
+- **Source of fact:** M-001–M-011, SEC-015, S16 NV-010, K-022, K-078–K-079. **AC citations:** AC-029–AC-031, AC-044.
+
+## Phase 7 — Navigation and UI with accessibility and `FLAG_SECURE`
+
+### SG-7.1 Enforce route and deep-link policy
+
+- **Goal:** Ensure all ten routes and the `signalgate://digest` entry point validate destination and arguments safely.
+- **Preconditions:** Permission and lifecycle state models are stable.
+- **Exact tasks:** Test startup, onboarding, dashboard, sources, call log, block list, settings, logcat, permission settings, and digest routes. Validate the external digest URI, malformed/unknown destinations, repeated deep links, task-stack behavior, and any future arguments. Reject unauthorized or invalid destinations without exposing diagnostic data.
+- **Files/modules touched:** `NavGraph.kt`; `Screen.kt`; `MainActivity.kt`; manifest deep-link filter; `NavGraphRoutePolicyTest.kt`; instrumented navigation tests.
+- **Contract rules satisfied:** AC-041–AC-044.
+- **Gap-register items closed:** AC-041 and AC-044 after UI-level execution.
+- **Tests to write first (TDD):** Route-registration, startup-state, malformed-deep-link, repeated-link, and unauthorized-destination tests.
+- **Verification commands:** `:app:testPulseDebugUnitTest --tests '*NavGraphRoutePolicyTest'`; connected navigation tests; invoke `adb shell am start -a android.intent.action.VIEW -d signalgate://digest` in a controlled emulator.
+- **CI gate:** Route and deep-link tests pass for debug and release merged manifests.
+- **Security checks (MASVS refs):** MASVS-PLATFORM deep links and intent handling; MASVS-AUTH destination access.
+- **Rollback:** Revert route-policy changes while retaining invalid-input tests.
+- **Definition of Done:** Every registered route has an explicit policy, and external URI input cannot select an unauthorized or malformed state.
+- **Estimated size:** M.
+- **Source of fact:** N-001–N-010, S5 route evidence, K-072–K-073, T-045. **AC citations:** AC-041–AC-044.
+
+### SG-7.2 Contain diagnostics and sensitive UI surfaces
+
+- **Goal:** Remove sensitive logging and constrain log viewer, clipboard, call history, and security screens.
+- **Preconditions:** SG-5.3 and SG-6.2 define failure events and privacy-safe user outcomes.
+- **Exact tasks:** Remove or redact caller numbers and raw call data from production logs. Define a debug-only diagnostic exception if required. Restrict diagnostic screen access, minimize the data source, redact clipboard copies, and prevent unnecessary retention. Document which screens show sensitive call/security information.
+- **Files/modules touched:** `CallScreeningEngine.kt`; `PendingCardRepository.kt`; `BlockedNumbersViewModel.kt`; `MainApplication.kt`; `AppDiagnosticsTree.kt`; `LogcatViewerScreen.kt`; `LogcatViewModel.kt`; `CallLogScreen.kt`.
+- **Contract rules satisfied:** AC-007–AC-008, AC-011, AC-055–AC-056.
+- **Gap-register items closed:** AC-007 NON-COMPLIANT; AC-008 BLOCKED-ON-VERIFICATION; AC-011 remains until capture policy tests pass; AC-055 NON-COMPLIANT.
+- **Tests to write first (TDD):** Release-log redaction test; diagnostic-access test; clipboard-content test; sensitive-screen classification test.
+- **Verification commands:** Source scan for phone-number logging; debug/release log capture; clipboard inspection; UI access tests.
+- **CI gate:** Release artifacts contain no caller-number log path and diagnostic tests pass.
+- **Security checks (MASVS refs):** MASVS-PRIVACY logging, clipboard, call history; MASVS-CODE sensitive-data flow.
+- **Rollback:** Revert only non-security UI presentation changes; do not restore raw logging or unrestricted clipboard copy.
+- **Definition of Done:** Diagnostic surfaces expose only required data, clipboard output is controlled, and release logs contain no sensitive caller values.
+- **Estimated size:** L.
+- **Source of fact:** SEC-010–SEC-012, K-047, K-083–K-084, K-094–K-096. **AC citations:** AC-007–AC-008, AC-011, AC-055–AC-056.
+
+### SG-7.3 Apply and verify the screen-capture policy
+
+- **Goal:** Make screen capture behavior explicit for sensitive call and security screens.
+- **Preconditions:** SG-7.2 classifies sensitive screens and exceptions.
+- **Exact tasks:** Decide which screens require `FLAG_SECURE` and which, if any, may be captured. Apply the policy at the correct activity/window or screen boundary. Test screenshots and screen recording on sensitive and permitted screens. Ensure the policy is documented and does not rely on hidden UI controls.
+- **Files/modules touched:** `MainActivity.kt`; sensitive screen composables; security/UI policy tests; documentation/evidence bundle.
+- **Contract rules satisfied:** AC-011, AC-042, AC-044.
+- **Gap-register items closed:** AC-011 BLOCKED-ON-VERIFICATION.
+- **Tests to write first (TDD):** Screen-capture policy test for every classified screen and exception.
+- **Verification commands:** Device screenshot and recording tests; inspect window flags at runtime; run connected UI tests.
+- **CI gate:** Sensitive-screen capture tests pass on the release-like variant.
+- **Security checks (MASVS refs):** MASVS-PLATFORM and MASVS-PRIVACY screen capture and data exposure.
+- **Rollback:** Revert only the policy implementation if it breaks an approved exception; retain the failing security test and policy decision.
+- **Definition of Done:** Capture permission is intentional, tested, and documented for every sensitive surface.
+- **Estimated size:** M.
+- **Source of fact:** SEC-012, S6 application evidence, S16 NV-002/NV-011. **AC citations:** AC-011, AC-042, AC-044.
+
+## Phase 8 — Security verification: MASVS audit, fuzzing, pen-test checklist
+
+### SG-8.1 Run the MASVS/MASTG static audit
+
+- **Goal:** Produce a version-pinned security audit without claiming certification.
+- **Preconditions:** SG-0.2, SG-0.3, SG-3.2, SG-6.3, and SG-7.2 are complete or their gaps are explicitly recorded.
+- **Exact tasks:** Pin the MASVS/MASTG versions used. Run static checks for manifest exposure, network security, cryptographic APIs, key handling, backups, permissions, sensitive logging, clipboard paths, dependency integrity, and compiler/static reachability. Record exact test identifiers, commit, variant, and findings.
+- **Files/modules touched:** Audit evidence; nested source and build configuration; static-analysis configuration if required.
+- **Contract rules satisfied:** AC-006–AC-011, AC-021–AC-024, AC-029–AC-031, AC-045–AC-046, AC-054–AC-057.
+- **Gap-register items closed:** Closes applicable static portions of AC-006, AC-007–AC-011, AC-023, AC-029–AC-031, AC-045–AC-046, AC-054–AC-057.
+- **Tests to write first (TDD):** Audit fixture tests for exported components, forbidden permissions, cleartext, raw phone logging, unverified runtime claims, and unpinned dependency controls.
+- **Verification commands:** Run the repository’s dependency/secret/static workflows; compiler or analysis report for reachability; retain SARIF and text reports.
+- **CI gate:** No critical static finding is open; all findings have rule IDs, owner, severity, and disposition.
+- **Security checks (MASVS refs):** MASVS-STORAGE, CRYPTO, AUTH, NETWORK, PLATFORM, CODE, PRIVACY.
+- **Rollback:** Revert static-control changes only with an approved exception; retain the finding and failed report.
+- **Definition of Done:** A traceable, version-pinned audit exists and does not overstate OWASP compliance.
+- **Estimated size:** L.
+- **Source of fact:** Appendix B MASVS crosswalk; SEC-001–SEC-016; S16 NV-009. **AC citations:** AC-006–AC-011, AC-021–AC-024, AC-029–AC-031, AC-045–AC-046, AC-054–AC-057.
+
+### SG-8.2 Fuzz screening, parsers, source records, and lifecycle mutations
+
+- **Goal:** Exercise malformed and adversarial inputs at the policy-enforcing boundaries.
+- **Preconditions:** SG-5.1, SG-5.3, SG-4.2, and SG-0.5 fixture coverage are complete.
+- **Exact tasks:** Fuzz phone handles and sanitization, CSV/XLSX limits, source records, snapshot validation, signature/manifest metadata, deep-link URIs, and repository mutation commands. Bound input size, row counts, recursion, timing, and memory. Assert no malformed input becomes ALLOW, no parser bypasses authenticity, and no mutation crosses source boundaries.
+- **Files/modules touched:** `SanitizationEngine.kt`; `SecureCsvParser.kt`; `SourceRecordValidator.kt`; `SnapshotSanityValidator.kt`; `ArtifactAuthenticityVerifier.kt`; screening and repository fuzz tests.
+- **Contract rules satisfied:** AC-003, AC-005, AC-024–AC-026, AC-033–AC-037, AC-054, AC-056.
+- **Gap-register items closed:** Strengthens AC-003, AC-025, AC-026, AC-033–AC-037; any failure remains open.
+- **Tests to write first (TDD):** Property tests for bounded parsing, malformed handle outcomes, signature/manifest rejection, disabled-source filtering, and protected mutations.
+- **Verification commands:** `:app:testPulseDebugUnitTest`; run fuzz/property suite with fixed seeds and bounded time; archive minimized reproducers.
+- **CI gate:** Fixed-seed corpus and bounded fuzz smoke test pass; new reproducers become regression tests.
+- **Security checks (MASVS refs):** MASVS-RESILIENCE, NETWORK, AUTH, CODE.
+- **Rollback:** Revert only harness changes; retain every minimized security reproducer.
+- **Definition of Done:** Adversarial inputs produce bounded, explicit, fail-closed outcomes and cannot bypass lifecycle or authenticity policy.
+- **Estimated size:** L.
+- **Source of fact:** K-028–K-032, T-018–T-024, T-034, SCR-002, SCR-004, Appendix B resilience families. **AC citations:** AC-003, AC-005, AC-024–AC-026, AC-033–AC-037, AC-054, AC-056.
+
+### SG-8.3 Complete the penetration-test checklist
+
+- **Goal:** Verify external entry points, backups, logs, clipboard, permissions, deep links, network, and release artifact behavior dynamically.
+- **Preconditions:** SG-8.1 static audit and SG-0.3/SG-0.4 runtime harness are complete.
+- **Exact tasks:** Exercise exported activity, screening service, phone-state receiver, and boot receiver with authorized and unauthorized callers. Test backup/restore, screenshots, screen recording, clipboard, permission revocation, deep links, cleartext/TLS failure, wrong database key, stale source payloads, deadline exhaustion, and release shrinker behavior. Capture evidence with device/API/OEM identity.
+- **Files/modules touched:** Runtime test harness; merged manifests; release APK/AAB; evidence bundle; no security exception is silently applied.
+- **Contract rules satisfied:** AC-008–AC-011, AC-021–AC-032, AC-041, AC-051, AC-053, AC-055–AC-057.
+- **Gap-register items closed:** NV-002–NV-007, NV-010–NV-011 as applicable; no gap closes without the required evidence.
+- **Tests to write first (TDD):** One dynamic test per checklist item, with explicit expected safe behavior and evidence path.
+- **Verification commands:** Connected Android test task; `adb` intent/permission/backup/screenshot procedures; release APK inspection; artifact hash capture.
+- **CI gate:** All critical dynamic checks pass, or a documented exception names the rule, risk, compensating control, and approver.
+- **Security checks (MASVS refs):** All applicable Appendix B MASVS areas, especially PLATFORM, STORAGE, CRYPTO, NETWORK, PRIVACY, RESILIENCE.
+- **Rollback:** Revoke the release candidate and restore the last approved artifact if any critical dynamic check fails.
+- **Definition of Done:** The checklist has reproducible evidence for every shipped external surface and no critical open item.
+- **Estimated size:** L.
+- **Source of fact:** CMP-001–CMP-005, SEC-001–SEC-016, Appendix B, S16 NV-002–NV-007/NV-010/NV-011. **AC citations:** AC-008–AC-011, AC-021–AC-032, AC-041, AC-051, AC-053, AC-055–AC-057.
+
+## Phase 9 — Performance, observability, and release readiness
+
+### SG-9.1 Measure startup and screening performance under constrained conditions
+
+- **Goal:** Prove the 2,000 ms initialization handling and 3,500 ms screening deadline under cold start, slow storage, constrained CPU, and representative Android/OEM conditions.
+- **Preconditions:** SG-3.3 and SG-5.3 implementations are complete; device/emulator matrix exists.
+- **Exact tasks:** Measure process cold start, database library load, initialization completion/timeout, decision completion, callback emission, post-response persistence, and UX dispatch separately. Inject slow database, source lookup, and persistence conditions. Report percentiles and deadline failures by API/OEM.
+- **Files/modules touched:** `StartupDiagnostics.kt`; `TelecomRoleDiagnostics.kt`; `MainApplication.kt`; `SignalGateCallScreeningService.kt`; performance tests and evidence scripts.
+- **Contract rules satisfied:** AC-015–AC-017, AC-032, AC-053, AC-056–AC-057.
+- **Gap-register items closed:** AC-015, AC-016, AC-017, AC-032, AC-053 after runtime measurements.
+- **Tests to write first (TDD):** Cold-start timing test; deadline budget test; callback-before-persistence test; constrained-condition test.
+- **Verification commands:** `:app:connectedPulseDebugAndroidTest`; controlled CPU/storage throttling; logcat timeline capture; compare against 3.5-second and 2-second budgets.
+- **CI gate:** Emulator performance smoke test passes; release gate also requires representative device evidence.
+- **Security checks (MASVS refs):** MASVS-RESILIENCE availability and deadline exhaustion; MASVS-PLATFORM Telecom behavior.
+- **Rollback:** Revert performance optimizations that violate ordering or security policy; retain measurements and regression tests.
+- **Definition of Done:** Timing budgets are measured, bounded, and documented for supported environments, with no callback blocked by post-response work.
+- **Estimated size:** L.
+- **Source of fact:** S1-029, SCR-005, SCR-012–SCR-014, T-003, T-015–T-017, S16 NV-004. **AC citations:** AC-015–AC-017, AC-032, AC-053, AC-056–AC-057.
+
+### SG-9.2 Implement privacy-conscious observability and incident evidence
+
+- **Goal:** Make security failures, sync failures, key invalidation, and deadline failures visible without retaining sensitive caller data.
+- **Preconditions:** SG-7.2 redaction and SG-9.1 timing measurements are complete.
+- **Exact tasks:** Define structured event types and retention rules for ordinary decisions, security failures, key invalidation, sync failure, deadline failure, and partial initialization. Redact phone numbers, raw call content, database secrets, and unnecessary diagnostic payloads. Preserve commit, workflow, test, runtime, artifact, and failure evidence immutably.
+- **Files/modules touched:** `AppDiagnosticsTree.kt`; `StartupDiagnostics.kt`; `MainApplication.kt`; screening and worker diagnostics; diagnostic UI; evidence manifest.
+- **Contract rules satisfied:** AC-006–AC-008, AC-017, AC-023, AC-055–AC-057.
+- **Gap-register items closed:** AC-055 NON-COMPLIANT; AC-056 and AC-057 BLOCKED-ON-VERIFICATION.
+- **Tests to write first (TDD):** Event classification test; redaction test; retention/access test; incident-bundle integrity test.
+- **Verification commands:** `:app:testPulseDebugUnitTest --tests '*AppDiagnosticsTreeTest'`; debug/release log capture; inspect diagnostic clipboard and artifact manifests.
+- **CI gate:** No sensitive-value regression and every release/incident bundle has exact-SHA provenance.
+- **Security checks (MASVS refs):** MASVS-PRIVACY, MASVS-CODE, MASVS-RESILIENCE.
+- **Rollback:** Revert observability formatting only if event classification remains intact; never restore raw sensitive logs.
+- **Definition of Done:** Operators can distinguish failure classes and reconstruct a decision without caller identity or secret leakage.
+- **Estimated size:** M.
+- **Source of fact:** SEC-010–SEC-011, K-047, K-083–K-094, AC-055–AC-057. **AC citations:** AC-006–AC-008, AC-017, AC-023, AC-055–AC-057.
+
+### SG-9.3 Produce and approve the release candidate
+
+- **Goal:** Build a releasable Pulse artifact only after all critical verification blockers are closed or explicitly excepted.
+- **Preconditions:** SG-0 through SG-9.2 are complete; no critical AC rule remains NON-COMPLIANT or BLOCKED-ON-VERIFICATION without an approved exception.
+- **Exact tasks:** Run clean debug and release builds, release signing, shrinker/obfuscation validation, merged manifest inspection, dependency-report capture, unit and instrumented tests, SQLCipher runtime verification, permission/deep-link/device checks, endpoint evidence, branch-protection confirmation, and artifact hash/signature capture. Generate the final evidence index mapping every required step to SoT rows, AC rules, gap items, commands, results, and artifacts.
+- **Files/modules touched:** Release CI workflows; `android/app/build.gradle`; merged manifests; release artifact; test reports; evidence bundle.
+- **Contract rules satisfied:** AC-006, AC-019–AC-023, AC-029–AC-032, AC-045–AC-051, AC-053, AC-055–AC-057.
+- **Gap-register items closed:** All applicable NV-001–NV-012; AC-006, AC-007, AC-017, AC-020, AC-038, AC-040, AC-048, AC-052, AC-055 and all remaining BLOCKED-ON-VERIFICATION items.
+- **Tests to write first (TDD):** Final release-gate test that fails on missing reports, skipped required jobs, unresolved critical AC statuses, mismatched SHA, missing merged manifests, missing runtime evidence, or unsigned/unexpected artifacts.
+- **Verification commands:** `cd android && ./gradlew clean :app:testPulseDebugUnitTest :app:lintPulseDebug :app:assemblePulseDebug :app:assemblePulseRelease :app:connectedPulseDebugAndroidTest`; inspect merged manifests; run dependency report and artifact hash/signature checks.
+- **CI gate:** All required checks pass; skipped jobs are recorded as skipped; release artifact is signed with the intended release key; no critical rule is unresolved.
+- **Security checks (MASVS refs):** Full Appendix B MASVS crosswalk; release approval is not an OWASP certification and must retain exact test identifiers and environment details.
+- **Rollback:** Revoke the candidate artifact, restore the last approved artifact, and preserve the failed release evidence. Do not relabel failures as success.
+- **Definition of Done:** The release-readiness gate list below is all green, or an explicit approved exception identifies rule, risk, scope, compensating control, and authority.
+- **Estimated size:** L.
+- **Source of fact:** S1-025–S1-028, S4 CI result, S12 execution evidence, Appendix C, S16 NV-001–NV-012. **AC citations:** AC-006, AC-019–AC-023, AC-029–AC-032, AC-045–AC-051, AC-053, AC-055–AC-057.
+
+## Dependency graph
+
+The critical dependency graph is:
+
+```text
+SG-0.1
+ ├── SG-0.2 ── SG-1.1 ── SG-1.2
+ ├── SG-0.3 ── SG-1.2
+ ├── SG-0.4 ── SG-3.1 ── SG-3.2 ── SG-3.3
+ ├── SG-0.5
+ └── SG-0.6 ── SG-1.2
+
+SG-1.3 ── SG-2.1 ── SG-2.2
+SG-3.3 + SG-3.4 + SG-2.2 ── SG-4.1 ── SG-4.2
+SG-4.1 + SG-2.2 ── SG-5.1 ── SG-5.2 ── SG-5.3
+SG-5.3 ── SG-6.2 ── SG-7.2 ── SG-9.2
+SG-4.1 ── SG-6.1
+SG-0.3 + SG-6.3 ── SG-7.1 ── SG-7.3
+SG-5.1 + SG-5.3 + SG-4.2 ── SG-8.2
+SG-0.2 + SG-0.3 + SG-3.2 + SG-6.3 + SG-7.2 ── SG-8.1
+SG-0.4 + SG-8.1 + SG-8.2 ── SG-8.3
+SG-3.3 + SG-5.3 + SG-0.4 ── SG-9.1
+SG-9.1 + SG-9.2 + SG-8.3 + SG-1.2 ── SG-9.3
+```
+
+Phase order is intentionally front-loaded with SG-0.2 through SG-0.6 because the SoT marks resolved dependencies, merged manifests, instrumented execution, device/OEM behavior, runtime encryption/Keystore, endpoint freshness, branch protection, and permission UX as `UNVERIFIED`. Implementation work that depends on those properties would otherwise turn a source declaration into a false runtime claim. [S16 NV-001–NV-012, AC-006, AC-023, AC-031, AC-047–AC-051]
+
+## Critical path
+
+The critical path is `SG-0.1 → SG-0.2/0.3/0.4 → SG-3.1 → SG-3.2 → SG-3.3 → SG-2.2 → SG-4.1 → SG-5.1 → SG-5.2 → SG-5.3 → SG-8.3 → SG-9.1 → SG-9.2 → SG-9.3`. The longest-risk work is runtime verification and screening timing because the baseline has source tests but no pinned-commit instrumented result, no physical-device evidence, and no runtime SQLCipher/Keystore evidence. [S12 execution evidence, S16 NV-003–NV-005, AC-015–AC-023, AC-032, AC-051, AC-053]
+
+Parallel work can proceed on SG-0.2, SG-0.3, SG-0.5, and SG-0.6 after SG-0.1. Documentation correction SG-1.3 can proceed in parallel with evidence investigations. UI route work SG-7.1 can proceed after the manifest and lifecycle policy are fixed, but sensitive-surface work SG-7.2 must wait for failure and logging policy decisions.
+
+## Risk register
+
+| Risk | Evidence basis | Impact | Mitigation | Owner gate |
+|---|---|---:|---|---|
+| Release job remains skipped or runs only on an unintended branch | W-006; AC-048 gap; NV-011 | Critical | Make release execution and artifact evidence a required, separately reported gate | SG-1.2, SG-9.3 |
+| Instrumented tests report success without discovering JUnit4 tests | S1 build comments; S12 instrumented inventory; NV-003 | Critical | Require AndroidJUnitRunner, nonzero discovered tests, XML reports, and exact-SHA evidence | SG-0.4, SG-1.2 |
+| SQLCipher or Keystore behavior differs from declarations | SEC-003–SEC-004; NV-005 | Critical | Run wrong-key, at-rest, invalidation, and device security-level tests | SG-3.2 |
+| Startup proceeds after incomplete seeding | S14 D-004; AC-017 NON-COMPLIANT | Critical | Make initialization state observable and gate screening/sync safely | SG-3.3 |
+| Disabled source affects a decision or sync | SCR-007–SCR-010, SCR-015; AC-026/AC-035/AC-036 | Critical | Test `isEnabled` in every Room lookup, Bloom path, and sync path | SG-5.2 |
+| Error or timeout silently maps to ALLOW | SCR-002, SCR-004–SCR-005, SCR-011; AC-003/AC-037 | Critical | Failure-first tests and explicit SECURITY_FAILURE mapping | SG-5.1, SG-5.3 |
+| Sensitive caller data leaks through logs, clipboard, notifications, or UI | SEC-010–SEC-011; AC-007/AC-008/AC-055 | Critical | Redaction, release-log tests, diagnostic containment, clipboard tests | SG-6.2, SG-7.2, SG-9.2 |
+| Source manifest differs from shipped merged manifest | S6; NV-002/NV-011 | Critical | Generate and inspect Pulse debug/release merged manifests | SG-0.3 |
+| Endpoint is reachable but stale, malformed, or unauthenticated | SEC-005–SEC-007; NV-006; AC-025/AC-028 | High | Controlled retrieval, freshness metadata, signature/fixture tests, fail-closed sync | SG-0.5, SG-8.2 |
+| Koin binding is mistaken for production execution | S13 DC-005; S14 D-006; AC-038/AC-040 | High | Trace callers from Android entry points and test the actual service boundary | SG-1.3, SG-2.1 |
+| Permission rationale or revocation behavior is wrong on device | SEC-015; NV-010 | High | Instrumented permission matrix across API levels | SG-6.3 |
+| Dependency graph changes unexpectedly through transitive resolution | DEP-R-001–DEP-R-005; NV-001 | High | Capture reports, lock/verify dependencies, and diff approved graphs | SG-0.2, SG-1.1 |
+| Branch rules do not require the intended checks | W-006–W-011; NV-007 | High | Inspect rulesets and compare required checks with workflow outputs | SG-0.6, SG-1.2 |
+| Textual grep falsely declares code dead | S13; AC-054; NV-009 | Medium | Use compiler/static-analysis or runtime evidence before deleting code | SG-1.3, SG-8.1 |
+
+## Final release-readiness gate list
+
+A release candidate is blocked until each item is green or has an explicit approved exception. An exception does not convert an unverified property into a verified one. [Appendix C, AC-048]
+
+1. The artifact is built from the intended commit, and all evidence names that exact SHA. [AC-006, AC-047, AC-057]
+2. The resolved dependency reports for compile, runtime, unit-test, and androidTest configurations are archived and match the approved graph. [AC-045–AC-046]
+3. Dependency integrity controls are active, reproducible, and reviewed. [AC-046]
+4. Debug and release Pulse merged manifests are archived and reviewed independently. [AC-009–AC-011, AC-031]
+5. Release signing uses the intended release key and has no debug-signing fallback. [SEC-001, AC-048]
+6. Release shrinking and obfuscation complete with required runtime tests. [S1-027–S1-028, AC-048]
+7. Room migrations 1→2→3→4 pass, schema JSON matches version 4, and data preservation is demonstrated. [AC-019–AC-020]
+8. Runtime SQLCipher encryption, wrong-key rejection, Keystore protection, and invalidation recovery are evidenced on a named environment. [AC-021–AC-023]
+9. Backup and data-extraction tests show database and secure preferences cannot be restored in a way that bypasses key protection. [AC-010]
+10. Room is authoritative, Bloom is non-authoritative, and post-commit ordering holds under failure and concurrency. [AC-001, AC-004, AC-018, AC-036]
+11. Source lifecycle transitions, protected deletion, Contacts import boundaries, disabled-source filtering, and freshness states pass below the UI. [AC-005, AC-033–AC-034, AC-042–AC-043]
+12. Exact, pattern, conflicting, gray-zone, malformed-input, exception, and deadline cases follow the written precedence matrix. [AC-002–AC-003, AC-035, AC-037]
+13. The 3.5-second screening deadline and 2-second post-response persistence bound are measured under constrained conditions. [AC-015–AC-016, AC-053]
+14. Startup timeout and partial seeding are observable and safe. [AC-017]
+15. WorkManager interval, constraints, uniqueness, retry, boot, update, and disabled-source behavior pass. [AC-027]
+16. Permissions, rationale, denial, revocation, merged-manifest access control, and deep links pass device tests. [AC-029–AC-032, AC-041, AC-044]
+17. Sensitive values are absent from release logs, notifications, clipboard paths, diagnostics, and unapproved UI. [AC-007–AC-008, AC-055]
+18. The screen-capture policy is documented and tested for every sensitive screen. [AC-011]
+19. MASVS/MASTG versions and exact selected test identifiers are pinned, with evidence mapped to AC rules and the commit. [Appendix B, AC-006]
+20. CI distinguishes passed, failed, and skipped jobs; no skipped job is represented as successful. [AC-047–AC-051]
+21. Branch protection and required checks are verified from repository settings. [AC-049]
+22. No critical rule remains `NON-COMPLIANT` or `BLOCKED-ON-VERIFICATION` without a documented, approved exception. [Appendix C, AC-048]
+
+## Phase 10 — Items adopted from the Development Programme review
+
+Added after the programme documents (`SIGNALGATE-PULSE-DEVELOPMENT-PROGRAMME`, Build Plan Rev B and Phase R bundle) were checked against this branch's source. They describe `consumer-v1` at `27dc736` plus an uncommitted snapshot, which is a different line from this branch, so nothing below was copied on trust. Each step lists evidence read from this branch (`path:line`) and its programme reference. Where a step overlaps an `SG-` step it extends that step instead of duplicating it. All steps start as NOT STARTED; per the ledger rule, none is closed until the owner confirms closure.
+
+### Findings fixed in the change set that introduced this phase
+
+- F-1: Workflow triggers were split across two branches. `pulse-ci.yml` ran only for the test bed, while `dependency-scan`, `metrics`, `pulse-instrumented-tests`, `secret-scan`, both `sqlcipher-461-*` and `wp-2-build-gates` ran only for `consumer-v1`, so the test bed never ran them. All of them now run for the test bed.
+- F-2: `device-capture.yml` had a `pull_request` trigger with no branch filter, so it would have run for a pull request into any branch, `consumer-v1` included. It is now filtered to the test bed.
+- F-3: `pulse-instrumented-tests.yml:13` said `pulse-ci.yml` still has `continue-on-error`; no workflow contains that key. Comment corrected (programme item C-6).
+- Policy now enforced by `scripts/check-workflow-branches.sh` (run by `governance-tests.yml`): nothing in `.github/workflows` can run on `consumer-v1`, whether by naming it, by omitting a branch filter, by `schedule:` or `workflow_run:`, or by a checkout pinned to it. Consequence: the `build-release` job in `pulse-ci.yml` (conditioned on a push to `consumer-v1`, line 115) cannot run, so release builds stay manual until live-branch automation is enabled on purpose, in a PR that also changes the checker. `wp-2-build-gates.yml` still uses `origin/consumer-v1` as the diff baseline, which is correct.
+
+### AP-10.1 Close AC-BLD-007 (unpinned actions)
+
+- **Goal:** Every third-party action is pinned to a full commit SHA.
+- **Evidence:** `.github/workflows/dependency-scan.yml:20,35,41` use `actions/checkout@v4`, `github/codeql-action/upload-sarif@v3`, `actions/upload-artifact@v4`; every other `uses:` line in the workflows is already a 40-hex SHA. Contract AC-BLD-007 is NON-COMPLIANT (W-002).
+- **Exact tasks:** Look up the real SHA for each tag (never guess), pin with a trailing `# vN` comment, add `scripts/check-action-pins.sh` and run it from `governance-tests.yml` and `pulse-ci.yml`.
+- **Files:** `dependency-scan.yml`; new `scripts/check-action-pins.sh`; new `scripts/tests/test_action_pins.sh`.
+- **Tests first:** fixture workflows (pinned passes, tag fails, SHA with comment passes).
+- **CI gate:** the script passes on the repository. **Size:** S. **Source:** programme T-105; AC-BLD-007.
+
+### AP-10.2 Exercise R8 on pull requests
+
+- **Goal:** A minified release build runs before merge, not only after.
+- **Evidence:** `assemblePulseRelease` runs in `pulse-ci.yml:164` inside a job conditioned on a push to `consumer-v1` (`pulse-ci.yml:115`), and in the dispatch-only `crash-diagnostic.yml:163`. Under the trigger policy above the `pulse-ci.yml` release job cannot fire at all. `build.gradle:72-92` fills `signingConfigs.release` only when `RELEASE_KEYSTORE_PATH` is set, and its comment states that an unset environment intentionally fails the release build, so a PR job cannot simply run the existing release type.
+- **Exact tasks:** Add a CI-only build type (initialised from `release`, same R8 settings, debug signing) or an equivalent switch, and build it on pull requests. Keep the real release type failing loudly when secrets are missing.
+- **Files:** `pulse-ci.yml`; `android/app/build.gradle`. **Tests first:** the job fails when a keep-rule is deliberately removed on a scratch branch. **Size:** M. **Source:** programme T-405.
+
+### AP-10.3 16 KB page-size evidence for the SQLCipher native libraries
+
+- **Evidence:** `scripts/check-16kb-alignment.sh` exists and is called only by `sqlcipher-461-candidate.yml`. `build.gradle` declares 4.5.5; 4.6.1 is forced only by an init script in the two `sqlcipher-461-*` workflows. No ledger entry records a result.
+- **Exact tasks:** Run the script for 4.5.5 and 4.6.1, record both results in a ledger entry, decide whether to move `build.gradle` to 4.6.1, then wire the check into `pulse-ci.yml`.
+- **Owner decision:** keep 4.5.5 or adopt 4.6.1. **Size:** S. **Source:** programme T-414.
+
+### AP-10.4 Release identity
+
+- **Evidence:** `android/app/build.gradle:15-16` hard-code `versionCode 1` and `versionName "1.0.0"`.
+- **Exact tasks:** Derive `versionCode` from a CI counter, take `versionName` from the tag, and fail the release job if they disagree. **Owner decision:** numbering scheme.
+- **Tests first:** a shell or Gradle test of the derivation. **Size:** S–M. **Source:** programme T-415.
+
+### AP-10.5 Permission register gate
+
+- **Evidence:** the source manifest has 11 `uses-permission` elements (`AndroidManifest.xml` lines 5-9, 15, 16, 20, 23, 26, 55); no script or workflow compares them to any register.
+- **Exact tasks:** Owner audit of each permission, a register file, and `scripts/check-permissions.sh` that fails when the manifest set differs from the register. Overlaps SG-6.3 (verify and minimize permission flows): do this as its enforcement half.
+- **Files:** new register file; new `scripts/check-permissions.sh` and test. **Size:** S plus owner time. **Source:** programme T-401, T-402.
+
+### AP-10.6 CODEOWNERS and toolchain alignment
+
+- **Evidence:** `.github/CODEOWNERS` is absent. JDK distributions differ across workflows (`zulu` in `crash-diagnostic.yml`, `device-capture.yml`, `pulse-instrumented-tests.yml`; `temurin` elsewhere); `java-version` was not compared here.
+- **Exact tasks:** Add `CODEOWNERS` for the governance files and gate scripts; choose one JDK distribution and version for all workflows. Overlaps SG-0.6 (repository rulesets). **Size:** S. **Source:** programme T-407.
+
+### AP-10.7 Remove unused navigation artifacts
+
+- **Evidence:** `android/app/build.gradle:210-211` declare `navigation-fragment-ktx` and `navigation-ui-ktx`; no file under `android/app/src` imports `androidx.navigation.fragment` or `androidx.navigation.ui`.
+- **Exact tasks:** Remove both in a PR of their own; verify with the SG-0.2 dependency report that nothing else changes. **Size:** XS. **Source:** programme T-106.
+
+### AP-10.8 One owner for the "sync all sources" action
+
+- **Evidence:** `syncAllSources()` is defined in both `DashboardViewModel.kt:203` and `SourcesViewModel.kt:111`; `SourcesScreen.kt:54` calls one of them.
+- **Exact tasks:** Decide which ViewModel owns it, remove the other, add a test. **Size:** S. **Source:** programme T-417.
+
+### AP-10.9 Test that the audit write survives cancellation
+
+- **Evidence:** no test under `android/app/src/test` or `androidTest` mentions `NonCancellable`; Contract AC-STC-004 requires NonCancellable audit persistence.
+- **Exact tasks:** Add a test that cancels the service scope mid-persist and asserts the audit row is still written. Adding a test changes the exact JVM total (166 per the 2026-12-02 ledger entry) in `wp-2-build-gates.yml`, `check-test-integrity.sh` and `Source-Of-Truth.md` in the same PR.
+- **Size:** S. **Source:** programme T-208b; `CONTRACT-CLAUSE-SECURITY-FAILURE.md` §6.2.
+
+### AP-10.10 Startup and screening time budget (extends SG-3.3 and SG-5.3)
+
+- **Evidence:** `MainApplication.kt:110` sets `DATABASE_INIT_BUDGET_MS = 2_000L`; the comment at `:98` records that 2,000 + 3,500 ms exceeds the 5,000 ms Telecom window on paper. The clause file records that dependency resolution before the 3,500 ms clock is unbounded.
+- **Exact tasks:** Measure cold-start and screening time on a physical device (three runs) before deciding. Then owner decision on the split; require setup + decision + overhead + margin below 5,000 ms; resolve dependencies inside the timed region.
+- **Owner decision:** the budget split. **Size:** M–L. **Source:** programme T-201 to T-206; clause §6.1.
+
+### AP-10.11 Show screening failures to the user (owner decision first)
+
+- **Evidence:** under `android/app/src/main/java/com/signalgate/pulse/ui/` the string `SECURITY_FAILURE` appears only in `notifications/PulseHapticsController.kt`; no Recent Calls rendering exists.
+- **Exact tasks:** Owner picks the wording and whether a 7-day failure count belongs in Settings; then implement and test. Overlaps SG-6.2. Failure counts must not be presented as an attack signal (clause §1, §6.5).
+- **Size:** M. **Source:** programme T-416; clause §7.1, §7.2.
+
+### AP-10.12 Decide the caller-number debug log (extends SG-7.2)
+
+- **Evidence:** `CallScreeningEngine.kt:76` logs the sanitized and normalized number with `Timber.d` and no `BuildConfig.DEBUG` check. `ReleaseTree` (`MainApplication.kt:247`) drops everything below WARN, so the line is not emitted by release builds as configured.
+- **Exact tasks:** Owner chooses between recording a debug-only exception (scope, owner, expiry) and redacting. If an exception is chosen, gate the line on `BuildConfig.DEBUG` and add a drift rule that allows exactly that line. The other lineage chose an exception (its EX-06); that decision is not recorded on this branch and is not assumed.
+- **Size:** S. **Source:** programme T-110, T-413.
+
+### AP-10.13 Quality toolchain and supply-chain extras
+
+- **Evidence:** none of `.editorconfig`, detekt, ktlint, Kover or JaCoCo exists under `android/` or `android/app/build.gradle`; the Build Plan has no SBOM step (SG-1.2 covers APK/AAB hashes only).
+- **Exact tasks:** Add `.editorconfig` and one linter, and a coverage report, report-only first; add SBOM generation, report-only first. Promote a gate to blocking only after one clean cycle as non-blocking.
+- **Size:** M. Schedule after SG-9.3. **Source:** programme §1.2.
+
+### AP-10.14 Verified absent on this branch (owner scheduling)
+
+| Gap | Evidence read here |
+|---|---|
+| Crash or error reporting | no Crashlytics, Sentry or ACRA dependency in `build.gradle` |
+| Baseline profile / macrobenchmark | no such module or plugin |
+| Localization | `res/` contains `drawable`, `values`, `xml` only |
+| Threat model document | no `THREAT-MODEL*` file |
+| Data retention logic | no match for "retention" in `src/main` Kotlin |
+
+Each is a product or documentation decision for the owner; none blocks the SG phases.
+
+### Programme items deliberately not adopted
+
+- Version identity files, data export/delete, the EX-06 log line, `PRE-PLAY-CHECKLIST.md` and the Gradle tripwire come from a snapshot (`1b38a22`) whose files are absent here (`android/version.properties`, `PRE-PLAY-CHECKLIST.md` do not exist). Bringing them in is a separate owner decision.
+- Owner decisions D3-LEDGER, D12, D17 and D18 are recorded only in the other lineage's bundle. They are not recorded on this branch and are not assumed.
+- The bundle installer `install-phase-r.sh` must not be run on this branch: it expects history this branch lacks and would overwrite `Architecture-Contract.md` and `Source-Of-Truth.md` with the other lineage's documents.
+
+## Pre-build readiness (owner gates before any automated build starts)
+
+Found while preparing the test bed. Each item is a check or decision, not work to automate. None is closed until the owner confirms.
+
+- **R-1 The plan's `AC-0xx` citations cannot be resolved.** The plan cites 57 distinct identifiers, `AC-001` to `AC-057`, in every step's "Contract rules satisfied", "Gap-register items closed" and "AC citations" lines, and in the release gate list. The installed contract defines 101 rules with identifiers of the form `AC-XXX-NNN` and states no mapping. The `AC-0nn` form appears in no other file checked (the installed contract, the 66-rule candidate, the Source-Of-Truth, the verification report, the repository, the other lineage's bundle). It is not the position in the register either: of 12 status claims the plan makes about numbered rules, 1 matches the status at that position in the 101-row register, which is chance level. The plan's "AC Appendix C" is the Definition-of-Done appendix, as in the installed contract. Citations of SoT identifiers (`SCR-`, `K-`, `NV-`, `W-`) all resolve. Fix: the owner supplies the document that defines `AC-001` to `AC-057` if one exists; otherwise each step's contract citations are re-derived from the contract's rule text, one proposed mapping per step, reviewed by the owner. Then add a check that every cited `AC-` identifier exists in the contract. Until then, no automated task may treat these citations as a requirement link.
+- **R-2 Authoritative contract.** Decided on evidence: the installed 101-rule `Architecture-Contract.md` is authoritative. It passes every mechanical check: 101 unique rules, a 101-row gap register whose statuses (42 compliant, 27 non-compliant, 32 blocked) equal its Totals line, a 101-row traceability matrix covering every rule, all four field lines on every rule, no citation of an undefined rule, and every SoT evidence identifier it cites resolves (one cell cites the rule `UI-006` as evidence). The 66-rule candidate is not authoritative: in the file received, 12 of 66 register rows cite SoT identifiers that do not exist (`P-001–P-012`, `DB-001–DB-012`), its statuses (31/11/24) differ from the corrected figures described, its traceability lists MASTG procedure families rather than test identifiers, and it has no counterpart to `AC-SRC-002` (Room authoritative; Bloom may only skip Room on a negative result), on which SG-2.2 depends. A corrected 66-rule file may replace the 101-rule one only if it passes the same checks and a rule-by-rule crosswalk shows that no rule protecting a verified behavior is dropped.
+- **R-3 First baseline run.** The workflows have never run on this branch since the trigger change. Push, read every result, and fix or record each failure before automation starts. The expected JVM unit-test total is 166 (ledger, 2026-12-02).
+- **R-4 Protect the live branch outside the repository.** Check the repository rules on `consumer-v1`: direct pushes restricted, pull request required, and no required status check that can never report (nothing triggers there, so such a check would block every merge). Scope the automation credential to the test bed. These settings are not visible from the repository files and were not checked.
+- **R-5 Merge the screening-failure policy into the contract before SG-5.3 is automated.** SG-5.3 is titled "fail-closed" and the contract's principle line defines that as "fail explicit and audited", while the approved policy (`CONTRACT-CLAUSE-SECURITY-FAILURE.md` §2) is that a failed screening rings the call through. An implementer who reads only the step title could block calls. Merge the policy, the definition, INV-003 (amended) and INV-011 to INV-013 as `AC-` rules, and add known gaps 1 to 3 to Appendix A; leave the flow, scenarios and evidence in the SoT.
+- **R-6 Owner decisions still open:** applicationId rename; SQLCipher 4.5.5 or 4.6.1 (AP-10.3); logcat viewer in release builds (SG-7.2); the caller-number debug log (AP-10.12); startup budget split (AP-10.10); failure-visibility wording (AP-10.11); release numbering (AP-10.4); whether any item from `docs/archive/lineage-b/` is brought in.
+- **R-7 Automation instruction set.** Define, before writing tasks: the task schema (`depends_on`, `allowed_files`, `forbidden_actions`, `acceptance_criteria`, `required_review`, human gates; `docs/archive/lineage-b/docs/SignalGate-Pulse-Manus-Instructions-B1.json` is a usable template, its content is not), the protected-file list (gate scripts, the ledger preamble, expected test totals, the contract), the mapping of each task to one `SG-` or `AP-` step, and stop conditions. Each task ends by calling `scripts/termux/pulse-record.sh`, whose hooks keep `docs/manifest-register.txt` in step with `AndroidManifest.xml`.
+- **R-8 Governance integrity check.** Port the other lineage's `check-governance-refs.sh` (see `docs/archive/lineage-b/scripts/`) to `AC-` identifiers: cited identifiers must exist, and a governance file may not lose more than 20% of its lines without a ledger entry that names it.
