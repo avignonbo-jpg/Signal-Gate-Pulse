@@ -39,6 +39,15 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-13 — CI green on sqlcipher-android 4.6.1 (commit 48224f8)
+Who: Freebuff coding agent (Buffy); recorded at the owner's request
+What: Every workflow on commit 48224f8 passed. Pulse Consumer CI: debug build, unit tests, lint, and the architecture-drift, ledger and test-integrity gates. SQLCipher 4.6.1 Candidate Validation: the resolved dependency printed `sqlcipher-android:4.6.1`, the debug APK was assembled, arm64-v8a and x86_64 `libsqlcipher.so` reported MIN_ALIGN 0x4000 (32-bit ABIs 0x4000, not required), and `zipalign -c -P 16` printed "Verification succesful". SQLCipher 4.6.1 Instrumented Runtime: 48 tests started and finished on emulator-5554. Pulse Instrumented Tests, Governance Tests, Secret Scan, Dependency and CVE Scan, and Compose Metrics CI also passed. The release job in Pulse Consumer CI was skipped, as it always is on this branch. Run links: https://github.com/avignonbo-jpg/Signal-Gate-Pulse/actions/runs/49176507329 (Pulse Consumer CI), /49176532170 (candidate validation), /49176534380 (candidate instrumented), /49176507380 (Pulse instrumented).
+Files touched: PROJECT_LEDGER.md; Source-Of-Truth.md (new row; the commit cell of the previous row was corrected from "not yet committed (base 43a2b58)" to 48224f8)
+Scope: Evidence only. No code, scripting or configuration change.
+Validation status: Read from the GitHub Actions API on 2026-12-13. Job and step conclusions were read, plus the quoted log lines. I did not open the stored artifacts (APK, lint report, test XML files).
+Status: Closed for the declared version and for 16 KB alignment of the debug APK. Still open: `pulse-ci.yml` does not run the 16 KB check on push, and its release job cannot run on this branch, so R8 and a release APK are untested with 4.6.1.
+Signature: Freebuff coding agent (Buffy) — 2026-12-13
+
 2026-12-13 — Adopt sqlcipher-android 4.6.1 as the declared dependency (16 KB page support)
 Who: Freebuff coding agent (drafted); the owner records it by committing and pushing this entry
 What: Moved the declared dependency from `net.zetetic:sqlcipher-android:4.5.5` to `4.6.1`. Reason: the app targets SDK 35, and the 4.5.5 native libraries are 0x1000-aligned per ABI, which fails the Google Play 16 KB page requirement; 4.6.1 is 0x4000 for both 64-bit ABIs. AAR inspection of 4.6.1: minSdkVersion 21, package `net.zetetic.database`. Also updated the two Room pin comments that named 4.5.5, and changed `scripts/check-16kb-alignment.sh` to default to 4.6.1 (header and usage lines, plus the default argument). The two `sqlcipher-461-*` workflows keep their init-script override; it now pins the same version as the declaration and is redundant, not wrong. This closes the open owner decision "keep 4.5.5 or adopt 4.6.1" recorded in `Build-Plan.md` R-6.
