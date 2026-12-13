@@ -4,13 +4,13 @@
 # Why: Google Play requires apps that target Android 15+ (this app targets SDK 35)
 # to run on devices with 16 KB memory pages. A 64-bit native library is compatible
 # only if every LOAD segment in its ELF program headers is aligned to at least
-# 0x4000 (16384). SQLCipher ships such libraries (sqlcipher-android 4.5.5 is the
+# 0x4000 (16384). SQLCipher ships such libraries (sqlcipher-android 4.6.1 is the
 # declared version), so each ABI's .so must be inspected. Zip alignment of the APK
 # is a separate mandatory check for APK inputs; missing zipalign is a failure.
 #
 # Usage (Termux: pkg install curl unzip binutils):
-#   bash check-16kb-alignment.sh                 # downloads sqlcipher-android 4.5.5 from Maven Central
-#   bash check-16kb-alignment.sh 4.6.1           # another sqlcipher-android version
+#   bash check-16kb-alignment.sh                 # downloads sqlcipher-android 4.6.1 from Maven Central
+#   bash check-16kb-alignment.sh 4.5.5           # another sqlcipher-android version
 #   bash check-16kb-alignment.sh /path/app.apk   # inspect a built APK instead
 #   AAR_FILE=/path/lib.aar bash check-16kb-alignment.sh   # inspect a local AAR (no network)
 #
@@ -22,7 +22,7 @@ for tool in readelf unzip; do
   command -v "$tool" >/dev/null || { echo "Missing tool: $tool (Termux: pkg install binutils unzip curl)"; exit 2; }
 done
 
-ARG="${1:-4.5.5}"
+ARG="${1:-4.6.1}"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 SRC=""
 

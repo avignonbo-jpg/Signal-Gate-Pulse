@@ -39,6 +39,16 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-13 — Adopt sqlcipher-android 4.6.1 as the declared dependency (16 KB page support)
+Who: Freebuff coding agent (drafted); the owner records it by committing and pushing this entry
+What: Moved the declared dependency from `net.zetetic:sqlcipher-android:4.5.5` to `4.6.1`. Reason: the app targets SDK 35, and the 4.5.5 native libraries are 0x1000-aligned per ABI, which fails the Google Play 16 KB page requirement; 4.6.1 is 0x4000 for both 64-bit ABIs. AAR inspection of 4.6.1: minSdkVersion 21, package `net.zetetic.database`. Also updated the two Room pin comments that named 4.5.5, and changed `scripts/check-16kb-alignment.sh` to default to 4.6.1 (header and usage lines, plus the default argument). The two `sqlcipher-461-*` workflows keep their init-script override; it now pins the same version as the declaration and is redundant, not wrong. This closes the open owner decision "keep 4.5.5 or adopt 4.6.1" recorded in `Build-Plan.md` R-6.
+Files touched: android/app/build.gradle; scripts/check-16kb-alignment.sh; PROJECT_LEDGER.md; Source-Of-Truth.md (record row only)
+Scope: Declared dependency version and the alignment script's default and comments. No Kotlin source, no schema, no Room version change.
+Validation status: In the sandbox only. `scripts/check-16kb-alignment.sh 4.5.5` printed FAIL (arm64-v8a and x86_64 MIN_ALIGN 0x1000); `scripts/check-16kb-alignment.sh` with the new default printed PASS (both 64-bit ABIs 0x4000) against the published Maven Central AAR. NOT run: any Gradle build, unit test, APK assembly, lint or instrumented test; there is no Android SDK or emulator in this environment.
+Status: Declared. Not closed until CI is green on the pushed commit (Pulse Consumer CI unit tests and lint, plus the SQLCipher 4.6.1 candidate and instrumented workflows).
+Follow-up needed: (1) `pulse-ci.yml` still does not run the 16 KB check on the APK it builds, so nothing fails if the library regresses; (2) the release job in `pulse-ci.yml` cannot run (it requires a push to `consumer-v1`), so no release APK has been assembled with 4.6.1 or R8 applied to it; (3) `Build-Plan.md:688-690` and `Source-Of-Truth.md:587` still describe 4.5.5 as the declared version; they are snapshots and were left unchanged.
+Signature: Freebuff coding agent (Buffy) — 2026-12-13
+
 2026-12-13 — 16 KB page-size check of sqlcipher-android 4.5.5 and 4.6.1
 Who: Owner (Termux)
 What: Ran scripts/check-16kb-alignment.sh on the published AARs. 4.5.5: arm64-v8a and x86_64 libsqlcipher.so MIN_ALIGN 0x1000, FAIL (needs 0x4000). 4.6.1: both 64-bit libraries 0x4000, PASS. 32-bit ABIs not required.

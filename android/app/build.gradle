@@ -177,10 +177,10 @@ dependencies {
 
     // Room
     def room_version = "2.6.1"
-    implementation "androidx.room:room-runtime:$room_version" //noinspection GradleDependency — pinned to match sqlcipher-android 4.5.5 compatibility
-    implementation "androidx.room:room-ktx:$room_version" //noinspection GradleDependency — pinned to match sqlcipher-android 4.5.5 compatibility
+    implementation "androidx.room:room-runtime:$room_version" //noinspection GradleDependency — pinned to match sqlcipher-android 4.6.1 compatibility
+    implementation "androidx.room:room-ktx:$room_version" //noinspection GradleDependency — pinned to match sqlcipher-android 4.6.1 compatibility
     ksp "androidx.room:room-compiler:$room_version"
-    implementation "net.zetetic:sqlcipher-android:4.5.5"
+    implementation "net.zetetic:sqlcipher-android:4.6.1"
     implementation "androidx.sqlite:sqlite:2.4.0" //noinspection GradleDependency — pinned, matched to Room 2.6.1
 
     // Compose
