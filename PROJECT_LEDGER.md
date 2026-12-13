@@ -39,6 +39,15 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-13 — Pulse Consumer CI fails on a 16 KB regression (commit 6c93768)
+Who: Freebuff coding agent (Buffy); recorded at the owner's request
+What: The new gate ran on the pushed commit. Pulse Consumer CI run 49180136534 passed, and its log shows `arm64-v8a` and `x86_64` `libsqlcipher.so` and `libandroidx.graphics.path.so` at MIN_ALIGN 0x4000, `RESULT: all inspected 64-bit libraries are 16 KB compatible`, and `zipalign -c -P 16` printing "Verification successful". Negative test in the sandbox: the same script run against an APK-shaped zip assembled from the published `sqlcipher-android` 4.5.5 AAR reported 0x1000 for both 64-bit ABIs and exited 1. A return to 4.5.5 therefore fails the job rather than passing it silently.
+Files touched: PROJECT_LEDGER.md; Source-Of-Truth.md (new row; the commit cell of the previous row was corrected from "pending (this commit)" to 6c93768)
+Scope: Record only. No file other than the two record documents changed.
+Validation status: CI run conclusion and step log read through the GitHub Actions API; the negative case was run locally with the same script and the published 4.5.5 AAR.
+Status: Closed for the debug APK. The release APK, R8, other flavors and any real 16 KB-page device remain unchecked, as recorded in the previous entry.
+Signature: Freebuff coding agent (Buffy) — 2026-12-13
+
 2026-12-13 — Gate the packaged APK on 16 KB page support in Pulse Consumer CI
 Who: Freebuff coding agent (Buffy); recorded at the owner's request
 What: Added one step to `.github/workflows/pulse-ci.yml`, in the `build-and-test` job, directly after `Build Pulse Debug APK`: it finds `app-pulse-debug.apk`, puts the newest `$ANDROID_HOME/build-tools/*` on PATH so `zipalign` is available, and runs `scripts/check-16kb-alignment.sh "$APK"`. A regression to `sqlcipher-android` 4.5.5 (0x1000 LOAD alignment), an APK with no 64-bit sqlcipher library, and a missing `zipalign` each fail the job. The 16 KB check is therefore no longer confined to the candidate workflows. No other job, branch filter or step is changed; the release job's condition is untouched.

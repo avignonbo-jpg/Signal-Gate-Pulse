@@ -1849,4 +1849,5 @@ build process that calls it), one per `PROJECT_LEDGER.md` entry. Never edit or r
 | 2026-12-13 | 16 KB page-size check of sqlcipher-android 4.5.5 and 4.6.1 | b135999 | PROJECT_LEDGER.md, Source-Of-Truth.md (record only) |
 | 2026-12-13 | Adopt sqlcipher-android 4.6.1 as the declared dependency (16 KB page support) | 48224f8 | android/app/build.gradle; scripts/check-16kb-alignment.sh; PROJECT_LEDGER.md; Source-Of-Truth.md (record row only) |
 | 2026-12-13 | CI green on sqlcipher-android 4.6.1 (commit 48224f8) | 48224f8 | PROJECT_LEDGER.md; Source-Of-Truth.md (record row only) |
-| 2026-12-13 | Gate the packaged APK on 16 KB page support in Pulse Consumer CI | pending (this commit) | .github/workflows/pulse-ci.yml; PROJECT_LEDGER.md; Source-Of-Truth.md (record row only) |
+| 2026-12-13 | Gate the packaged APK on 16 KB page support in Pulse Consumer CI | 6c93768 | .github/workflows/pulse-ci.yml; PROJECT_LEDGER.md; Source-Of-Truth.md (record row only) |
+| 2026-12-13 | Pulse Consumer CI fails on a 16 KB regression (commit 6c93768) | 6c93768 | PROJECT_LEDGER.md; Source-Of-Truth.md (record row only) |
