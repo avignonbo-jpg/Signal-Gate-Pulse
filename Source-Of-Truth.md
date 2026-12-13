@@ -1846,3 +1846,4 @@ build process that calls it), one per `PROJECT_LEDGER.md` entry. Never edit or r
 | Date | Ledger entry title | Commit | Files |
 |---|---|---|---|
 | 2026-12-13 | Governance consolidation on the test bed: contract, source of truth and build plan adopted, root documents archived, workflows retargeted, recording tools added | 2facd35 | Architecture-Contract.md, Source-Of-Truth.md, Build-Plan.md, README.md, docs/archive/ (moved files, index, lineage-b/), .github/workflows/ (eight edited, governance-tests.yml added), scripts/check-workflow-branches.sh, scripts/check-contract.sh, scripts/termux/, scripts/tests/, docs/manifest-register.txt (created by the hook as a baseline; AndroidManifest.xml itself is not changed) |
+| 2026-12-13 | 16 KB page-size check of sqlcipher-android 4.5.5 and 4.6.1 | b135999 | PROJECT_LEDGER.md, Source-Of-Truth.md (record only) |

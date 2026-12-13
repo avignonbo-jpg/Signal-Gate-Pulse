@@ -39,6 +39,15 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-13 — 16 KB page-size check of sqlcipher-android 4.5.5 and 4.6.1
+Who: Owner (Termux)
+What: Ran scripts/check-16kb-alignment.sh on the published AARs. 4.5.5: arm64-v8a and x86_64 libsqlcipher.so MIN_ALIGN 0x1000, FAIL (needs 0x4000). 4.6.1: both 64-bit libraries 0x4000, PASS. 32-bit ABIs not required.
+Files touched: PROJECT_LEDGER.md, Source-Of-Truth.md (record only)
+Scope: Evidence only. No code, build or workflow change, and no decision taken.
+Validation status: Run in Termux against the published Maven AARs. AAR inspection only; no APK built or inspected.
+Status: Evidence recorded. The decision to move build.gradle to 4.6.1 is open and not closed.
+Signature: Owner (Termux) — 2026-12-13
+
 2026-12-13 — Governance consolidation on the test bed: contract, source of truth and build plan adopted, root documents archived, workflows retargeted, recording tools added
 Who: Claude (drafted); the owner records it by committing and pushing this entry
 What: Replaced the root Architecture-Contract.md and Source-Of-Truth.md with the AC-numbered contract and the afaa165 source of truth, both labelled as snapshots; the source of truth had three verification corrections applied (K-060 and K-102 package cells, the K-039 row, and OBSERVED-IN-AUDIT status for S1-001, S1-005 and S1-015). Added Build-Plan.md with Phase 10 (programme items adopted only after each was checked against this branch source) and a pre-build readiness list. Moved superseded root documents and the other governance lineage into docs/archive/ (sha256-indexed; lineage-b is reference only and its scripts are renamed .txt); CONTRACT-CLAUSE-SECURITY-FAILURE.md stays at the root until its policy is merged into the contract. Updated README.md to name the live documents. Moved every workflow trigger to the test bed only: before this, pulse-ci.yml ran only on the test bed, six workflows ran only on consumer-v1, and device-capture.yml had no branch filter, so nothing could be said to have been tested on the test bed and one workflow could fire for a pull request into consumer-v1. scripts/check-workflow-branches.sh now enforces that nothing can run on consumer-v1, and scripts/check-contract.sh checks the contract against itself and the Source-Of-Truth (rule, register, traceability and Totals counts; dangling citations; unresolved evidence identifiers). Corrected a stale comment in pulse-instrumented-tests.yml. Added scripts/termux/ (record tool, library, and a hooks folder whose first hook keeps docs/manifest-register.txt in step with AndroidManifest.xml without editing it), scripts/tests/ and governance-tests.yml. From this entry on, Architecture-Contract.md, Source-Of-Truth.md and Build-Plan.md are the live record; this entry supersedes the Current State and Open Items text above the first dated entry, which the ledger gate keeps frozen.
