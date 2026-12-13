@@ -56,6 +56,20 @@ jobs:
         working-directory: ./android
         run: ./gradlew :app:assemblePulseDebug --stacktrace --parallel
 
+      - name: Check 16 KB page support of the debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Fails on push if the packaged sqlcipher libraries regress to 0x1000
+          # alignment (sqlcipher-android 4.5.5), if no 64-bit sqlcipher library is
+          # packaged at all, or if zipalign is unavailable. Play requires 16 KB
+          # support for apps that target Android 15+.
+          APK="$(find android/app/build/outputs/apk -name 'app-pulse-debug.apk' -print -quit)"
+          test -n "$APK" || { echo "::error::debug APK not found"; exit 1; }
+          BUILDTOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          export PATH="$BUILDTOOLS:$PATH"
+          bash scripts/check-16kb-alignment.sh "$APK"
+
       - name: Run Unit Tests (Pulse)
         working-directory: ./android
         run: |

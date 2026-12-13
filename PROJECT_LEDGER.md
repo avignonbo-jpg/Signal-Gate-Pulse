@@ -39,6 +39,16 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-13 — Gate the packaged APK on 16 KB page support in Pulse Consumer CI
+Who: Freebuff coding agent (Buffy); recorded at the owner's request
+What: Added one step to `.github/workflows/pulse-ci.yml`, in the `build-and-test` job, directly after `Build Pulse Debug APK`: it finds `app-pulse-debug.apk`, puts the newest `$ANDROID_HOME/build-tools/*` on PATH so `zipalign` is available, and runs `scripts/check-16kb-alignment.sh "$APK"`. A regression to `sqlcipher-android` 4.5.5 (0x1000 LOAD alignment), an APK with no 64-bit sqlcipher library, and a missing `zipalign` each fail the job. The 16 KB check is therefore no longer confined to the candidate workflows. No other job, branch filter or step is changed; the release job's condition is untouched.
+Files touched: .github/workflows/pulse-ci.yml; PROJECT_LEDGER.md; Source-Of-Truth.md (record row only)
+Scope: One workflow step. No Gradle, Kotlin, script or dependency change.
+Validation status: Not executed at the time of writing. `check-contract.sh` and `check-architecture-drift.sh` run in the sandbox; the first real execution is the CI run on this commit, and its result is recorded in the next entry. There is no Android SDK or built APK in this environment, so the step's shell commands were not run locally.
+Status: Declared. The gate covers the debug APK only.
+Still not checked: the release APK and R8 (the `build-release` job cannot run on this branch), any flavor other than `pulse` debug, runtime behavior on a device that boots with 16 KB pages, and `.so` packaging or compression options.
+Signature: Freebuff coding agent (Buffy) — 2026-12-13
+
 2026-12-13 — CI green on sqlcipher-android 4.6.1 (commit 48224f8)
 Who: Freebuff coding agent (Buffy); recorded at the owner's request
 What: Every workflow on commit 48224f8 passed. Pulse Consumer CI: debug build, unit tests, lint, and the architecture-drift, ledger and test-integrity gates. SQLCipher 4.6.1 Candidate Validation: the resolved dependency printed `sqlcipher-android:4.6.1`, the debug APK was assembled, arm64-v8a and x86_64 `libsqlcipher.so` reported MIN_ALIGN 0x4000 (32-bit ABIs 0x4000, not required), and `zipalign -c -P 16` printed "Verification succesful". SQLCipher 4.6.1 Instrumented Runtime: 48 tests started and finished on emulator-5554. Pulse Instrumented Tests, Governance Tests, Secret Scan, Dependency and CVE Scan, and Compose Metrics CI also passed. The release job in Pulse Consumer CI was skipped, as it always is on this branch. Run links: https://github.com/avignonbo-jpg/Signal-Gate-Pulse/actions/runs/49176507329 (Pulse Consumer CI), /49176532170 (candidate validation), /49176534380 (candidate instrumented), /49176507380 (Pulse instrumented).
