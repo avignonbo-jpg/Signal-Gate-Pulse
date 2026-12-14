@@ -75,45 +75,10 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           working-directory: ./android
+          # The emulator action runs each script line in its own sh -c call, so
+          # the multi-step runtime smoke lives in one bash script.
           script: |
-            set -euo pipefail
-            OUT="$RUNNER_TEMP/sqlcipher-461-16kb"
-            mkdir -p "$OUT"
-
-            PAGE_SIZE="$(adb shell getconf PAGE_SIZE | tr -d '\r\n')"
-            SDK_LEVEL="$(adb shell getprop ro.build.version.sdk | tr -d '\r\n')"
-            ABI="$(adb shell getprop ro.product.cpu.abi | tr -d '\r\n')"
-            {
-              echo "PAGE_SIZE=$PAGE_SIZE"
-              echo "SDK_LEVEL=$SDK_LEVEL"
-              echo "ABI=$ABI"
-              echo "SYSTEM_IMAGE=system-images;android-35;google_apis_ps16k;x86_64"
-            } | tee "$OUT/16kb-environment.txt"
-            test "$PAGE_SIZE" = "16384"
-            test "$SDK_LEVEL" = "35"
-
-            ./gradlew :app:connectedPulseDebugAndroidTest --no-daemon --stacktrace
-
-            ./gradlew :app:assemblePulseDebug --no-daemon --stacktrace
-            APK="app/build/outputs/apk/pulse/debug/app-pulse-debug.apk"
-            test -f "$APK"
-            adb install -r "$APK"
-
-            adb shell am force-stop com.signalgate.multipoint.pulse
-            adb shell am start -W -n com.signalgate.multipoint.pulse/com.signalgate.pulse.MainActivity | tee "$OUT/app-launch-first.txt"
-            sleep 10
-            adb shell pidof com.signalgate.multipoint.pulse | tr -d '\r\n' | tee "$OUT/app-pid-first-launch.txt"
-            test -n "$(cat "$OUT/app-pid-first-launch.txt")"
-            adb shell run-as com.signalgate.multipoint.pulse ls -l databases | tee "$OUT/app-databases-first-launch.txt"
-            grep -Fq 'secure_signal.db' "$OUT/app-databases-first-launch.txt"
-
-            adb shell am force-stop com.signalgate.multipoint.pulse
-            adb shell am start -W -n com.signalgate.multipoint.pulse/com.signalgate.pulse.MainActivity | tee "$OUT/app-launch-second.txt"
-            sleep 10
-            adb shell pidof com.signalgate.multipoint.pulse | tr -d '\r\n' | tee "$OUT/app-pid-second-launch.txt"
-            test -n "$(cat "$OUT/app-pid-second-launch.txt")"
-            adb shell run-as com.signalgate.multipoint.pulse ls -l databases | tee "$OUT/app-databases-second-launch.txt"
-            grep -Fq 'secure_signal.db' "$OUT/app-databases-second-launch.txt"
+            bash ../scripts/check-sqlcipher-16kb-runtime.sh
 
       - name: Upload 16 KB runtime and dependency evidence
         if: always()

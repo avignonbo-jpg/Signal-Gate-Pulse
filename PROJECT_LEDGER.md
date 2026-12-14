@@ -39,6 +39,15 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-14 — Task C preparation follow-up: 16 KB runtime smoke script
+Who: Freebuff coding agent (Buffy); recorded at the owner's request
+What: Added `scripts/check-sqlcipher-16kb-runtime.sh` and made the 16 KB workflow call it. The emulator action splits `script:` into one line per `sh -c` call, so the page-size check, instrumented run, debug APK launch/force-stop/relaunch smoke and artifact files live in one bash script with `set -euo pipefail`.
+Files touched: scripts/check-sqlcipher-16kb-runtime.sh (new); .github/workflows/sqlcipher-461-16kb-runtime.yml; PROJECT_LEDGER.md
+Scope: Test-bed script and workflow only. No app code, dependency declaration or test changed. No push was made.
+Validation status: Local governance gates are run on this commit; no CI run exists because the branch was not pushed.
+Status: Prepared only. The 16 KB runtime gap stays open until the workflow runs on GitHub Actions.
+Signature: Freebuff coding agent (Buffy) — 2026-12-14
+
 2026-12-14 — Task C preparation: stale ProGuard comment fixed; 16 KB runtime workflow added (CI not run)
 Who: Freebuff coding agent (Buffy); recorded at the owner's request
 What: Fixed the stale SQLCipher comment in `android/app/proguard-rules.pro` (commit `9a134c2`, comment-only; the keep rules are unchanged). Added `.github/workflows/sqlcipher-461-16kb-runtime.yml`, which runs the existing instrumented suite on an Android 15 API 35 x86_64 16 KB page-size emulator (`system-images;android-35;google_apis_ps16k;x86_64`), checks the emulator page size is 16384, runs an install/launch/force-stop/relaunch smoke on the debug APK, and captures the resolved runtime dependency graph. It uses the declared `net.zetetic:sqlcipher-android:4.6.1` dependency without a Gradle override and has no fail-open constructs.
