@@ -39,6 +39,16 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-13 — Release build runs on the test bed with R8 and the 16 KB check (commit 3cd3c70)
+Who: Freebuff coding agent (Buffy); recorded at the owner's request
+What: `pulse-ci.yml` `build-release` no longer waits for a push to `consumer-v1`. Its condition is now `github.event_name == 'push'`, which on this workflow means the test bed. The signing step now decodes the four repository secrets when all are present, and otherwise generates a throwaway PKCS12 keystore and prints a warning that such an APK must not be distributed. `assemblePulseRelease` therefore runs instead of being blocked by the old fail-fast check. A new step verifies the result: `mapping.txt` exists (R8 ran), R8 kept `SQLiteDatabase`, `SQLiteCustomFunction` and `SupportOpenHelperFactory` unrenamed (identity lines in the mapping), the APK carries `lib/arm64-v8a/libsqlcipher.so`, `apksigner` reports a signer that is not the debug key, and `scripts/check-16kb-alignment.sh` passes on the release APK. The artifact upload now holds only the R8 mapping, because the repository secrets are real and a production-signed APK should not be a downloadable CI artifact.
+Files touched: .github/workflows/pulse-ci.yml (3cd3c70; 7f38f6a was the first attempt); PROJECT_LEDGER.md; Source-Of-Truth.md (record row only)
+Scope: The release job in one workflow file. No Gradle, Kotlin, dependency or signing-config change.
+Validation status: CI run 49184375772 on 3cd3c70 passed both jobs. The log shows `Task :app:minifyPulseReleaseWithR8`, `R8 mapping report: android/app/build/outputs/mapping/pulseRelease/mapping.txt`, a signer DN from the repository keystore (not `CN=Android Debug`), both 64-bit `libsqlcipher.so` at 0x4000, and `zipalign` "Verification successful". The first attempt (7f38f6a) failed the test-integrity gate because the signer check used `|| true`; that pattern was removed.
+Status: Closed for building a release APK with R8 and for checking its signing, keep rules and 16 KB alignment in CI on this branch.
+Still not checked: the app has not been run from the release APK on a device or emulator, so R8 runtime behavior (WorkManager workers, Room, SQLCipher JNI) is verified only by keep rules and a successful build. Play upload, `consumer-v1` release flow, and version bumps are outside this job. The workflow no longer has any `consumer-v1` trigger, so a real release branch would need its own trigger.
+Signature: Freebuff coding agent (Buffy) — 2026-12-13
+
 2026-12-13 — Pulse Consumer CI fails on a 16 KB regression (commit 6c93768)
 Who: Freebuff coding agent (Buffy); recorded at the owner's request
 What: The new gate ran on the pushed commit. Pulse Consumer CI run 49180136534 passed, and its log shows `arm64-v8a` and `x86_64` `libsqlcipher.so` and `libandroidx.graphics.path.so` at MIN_ALIGN 0x4000, `RESULT: all inspected 64-bit libraries are 16 KB compatible`, and `zipalign -c -P 16` printing "Verification successful". Negative test in the sandbox: the same script run against an APK-shaped zip assembled from the published `sqlcipher-android` 4.5.5 AAR reported 0x1000 for both 64-bit ABIs and exited 1. A return to 4.5.5 therefore fails the job rather than passing it silently.

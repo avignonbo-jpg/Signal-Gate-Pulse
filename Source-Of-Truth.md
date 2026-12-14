@@ -1851,3 +1851,4 @@ build process that calls it), one per `PROJECT_LEDGER.md` entry. Never edit or r
 | 2026-12-13 | CI green on sqlcipher-android 4.6.1 (commit 48224f8) | 48224f8 | PROJECT_LEDGER.md; Source-Of-Truth.md (record row only) |
 | 2026-12-13 | Gate the packaged APK on 16 KB page support in Pulse Consumer CI | 6c93768 | .github/workflows/pulse-ci.yml; PROJECT_LEDGER.md; Source-Of-Truth.md (record row only) |
 | 2026-12-13 | Pulse Consumer CI fails on a 16 KB regression (commit 6c93768) | 6c93768 | PROJECT_LEDGER.md; Source-Of-Truth.md (record row only) |
+| 2026-12-13 | Release build runs on the test bed with R8 and the 16 KB check (commit 3cd3c70) | 3cd3c70 | .github/workflows/pulse-ci.yml; PROJECT_LEDGER.md; Source-Of-Truth.md (record row only) |
