@@ -204,7 +204,9 @@ jobs:
 
           BUILDTOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           export PATH="$BUILDTOOLS:$PATH"
-          CERT="$(apksigner verify --print-certs "$APK" | grep 'certificate DN' || true)"
+          CERT="$(apksigner verify --print-certs "$APK" | grep -m1 'certificate DN')" \
+            || CERT=""
+          [ -n "$CERT" ] || { echo "::error::apksigner reported no signer for the release APK"; exit 1; }
           echo "Signer: $CERT"
           case "$CERT" in
             *"CN=Android Debug"*) echo "::error::release APK is signed with the debug key"; exit 1 ;;
