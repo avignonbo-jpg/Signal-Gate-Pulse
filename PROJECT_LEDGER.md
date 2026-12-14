@@ -39,6 +39,16 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-14 — Task C preparation: stale ProGuard comment fixed; 16 KB runtime workflow added (CI not run)
+Who: Freebuff coding agent (Buffy); recorded at the owner's request
+What: Fixed the stale SQLCipher comment in `android/app/proguard-rules.pro` (commit `9a134c2`, comment-only; the keep rules are unchanged). Added `.github/workflows/sqlcipher-461-16kb-runtime.yml`, which runs the existing instrumented suite on an Android 15 API 35 x86_64 16 KB page-size emulator (`system-images;android-35;google_apis_ps16k;x86_64`), checks the emulator page size is 16384, runs an install/launch/force-stop/relaunch smoke on the debug APK, and captures the resolved runtime dependency graph. It uses the declared `net.zetetic:sqlcipher-android:4.6.1` dependency without a Gradle override and has no fail-open constructs.
+Files touched: android/app/proguard-rules.pro (comment only); .github/workflows/sqlcipher-461-16kb-runtime.yml (new); PROJECT_LEDGER.md
+Scope: Comment text and one new test-bed workflow. No production Kotlin, dependency declaration, test, build file or ProGuard rule changed. No push was made.
+Validation status: Local governance gates are run on this commit; no Android SDK or emulator exists in the sandbox, and no CI run exists for this commit because the branch was not pushed.
+Status: Prepared only. The 16 KB runtime gap is not closed yet: it needs a GitHub Actions run of the new workflow (run ID and artifact ID to be recorded when it runs).
+Still not checked: direct 1→4 upgrade, process-death persistence, `PRAGMA integrity_check`, resolved `androidx.sqlite` version (the workflow captures the dependency graph but it has not run), Keystore provenance, and runtime on a 16 KB page device/emulator.
+Signature: Freebuff coding agent (Buffy) — 2026-12-14
+
 2026-12-14 — SQLCipher 4.6.1 compatibility assessment (documentation only)
 Who: Freebuff coding agent (Buffy); recorded at the owner's request
 What: Added `docs/SQLCIPHER-461-COMPATIBILITY-ASSESSMENT.md`, pinned to `2f7d15d`. It assesses whether the declared `net.zetetic:sqlcipher-android:4.6.1` is safe to keep: the dependency surface (Room 2.6.1 and `androidx.sqlite` 2.4.0 against the library POM's 2.2.0), 16 KB alignment of the published AAR and of the debug and release APKs, the load/open/migration code paths, the migrations and the Keystore reset path, the R8 keep rules and the signer check, and the JVM, instrumented, lint and mapping evidence. Recommendation: CONDITIONAL, with five runtime conditions before any merge to `consumer-v1`. Three contradictions with the premise are recorded: the JVM count is 166, not 167, in artifact 16751956235 and in the gates; `android/app/proguard-rules.pro:30` still says the AAR ships no `proguard.txt`, which is false for 4.6.1; and the signed release APK is not a CI artifact by design, so release-APK evidence is the job log plus the mapping.
