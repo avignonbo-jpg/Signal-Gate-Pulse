@@ -1,0 +1,146 @@
+#!/bin/bash
+##############################################################################
+# SignalGate Pulse — fail-closed release signing preparation
+#
+# Usage: bash scripts/prepare-release-signing.sh
+#
+# Both release-producing jobs call this one script: pulse-ci.yml
+# (build-release) and crash-diagnostic.yml (crash-diagnostic-release).
+#
+# Inputs (environment):
+#   RELEASE_KEYSTORE_BASE64    base64 of the release keystore (PKCS12 or JKS)
+#   RELEASE_KEYSTORE_PASSWORD  store password
+#   RELEASE_KEY_ALIAS          private-key alias
+#   RELEASE_KEY_PASSWORD       private-key password
+# The three non-base64 inputs are also read under the older workflow-local
+# names REAL_KEYSTORE_PASSWORD, REAL_KEY_ALIAS and REAL_KEY_PASSWORD, so
+# pulse-ci.yml can keep its existing env mapping. Every message names the
+# canonical RELEASE_* secret.
+#
+# Success: RELEASE_KEYSTORE_PATH, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS
+# and RELEASE_KEY_PASSWORD are appended to $GITHUB_ENV, and the script exits 0.
+#
+# Failure: one ::error:: line names the input that is missing or rejected, and
+# the script exits 1. No input value, password, keystore content or certificate
+# metadata is printed. Passwords are passed to keytool through the environment,
+# not on the command line, so they do not appear in the process arguments.
+#
+# Fail-closed: no APK is built when this script fails. android/app/build.gradle
+# sets signingConfigs.release from the same variables, and AGP rejects a release
+# build whose signing config has no keystore file.
+#
+# Limit: this check proves that the supplied key password opens the private key
+# of the supplied keystore. It does not prove the identity of the certificate.
+# A certificate-digest check against an expected value is not implemented.
+##############################################################################
+set -euo pipefail
+
+fail() {
+    echo "::error::Release signing: $1"
+    exit 1
+}
+
+# first_set <name>... : value of the first non-empty variable, else nothing.
+first_set() {
+    local name
+    for name in "$@"; do
+        if [ -n "${!name:-}" ]; then
+            printf '%s' "${!name}"
+            return 0
+        fi
+    done
+    return 0
+}
+
+RAW_B64="$(first_set RELEASE_KEYSTORE_BASE64)"
+STORE_PW="$(first_set RELEASE_KEYSTORE_PASSWORD REAL_KEYSTORE_PASSWORD)"
+KEY_ALIAS="$(first_set RELEASE_KEY_ALIAS REAL_KEY_ALIAS)"
+KEY_PW="$(first_set RELEASE_KEY_PASSWORD REAL_KEY_PASSWORD)"
+
+MISSING=""
+if [ -z "$RAW_B64" ]; then MISSING="$MISSING RELEASE_KEYSTORE_BASE64"; fi
+if [ -z "$STORE_PW" ]; then MISSING="$MISSING RELEASE_KEYSTORE_PASSWORD"; fi
+if [ -z "$KEY_ALIAS" ]; then MISSING="$MISSING RELEASE_KEY_ALIAS"; fi
+if [ -z "$KEY_PW" ]; then MISSING="$MISSING RELEASE_KEY_PASSWORD"; fi
+if [ -n "$MISSING" ]; then
+    fail "missing input(s):$MISSING — set these repository secrets, then run the job again"
+fi
+
+# Strict base64: the standard alphabet and padding only. Whitespace that a
+# wrapped secret carries is removed first; any other character, or a payload
+# whose length cannot decode, is rejected before the decoder runs.
+PAYLOAD="$(printf '%s' "$RAW_B64" | tr -d ' \t\r\n')"
+case "$PAYLOAD" in
+    '' | *[!A-Za-z0-9+/=]*)
+        fail "RELEASE_KEYSTORE_BASE64 is not base64: it contains a character outside the base64 alphabet" ;;
+esac
+if [ $(( ${#PAYLOAD} % 4 )) -ne 0 ]; then
+    fail "RELEASE_KEYSTORE_BASE64 is not base64: its length is not a multiple of four"
+fi
+
+# The keystore must outlive this step, because Gradle reads it in a later one.
+KEYSTORE_BASE="${RUNNER_TEMP:-$(mktemp -d)}"
+mkdir -p "$KEYSTORE_BASE"
+KEYSTORE="$KEYSTORE_BASE/release.keystore"
+
+if ! printf '%s' "$PAYLOAD" | base64 --decode > "$KEYSTORE" 2>/dev/null; then
+    rm -f "$KEYSTORE"
+    fail "RELEASE_KEYSTORE_BASE64 could not be decoded"
+fi
+if [ ! -s "$KEYSTORE" ]; then
+    rm -f "$KEYSTORE"
+    fail "RELEASE_KEYSTORE_BASE64 decoded to an empty file"
+fi
+
+# keytool reads both passwords from the environment, so neither appears in the
+# process arguments or in an error message.
+export PULSE_STORE_PASS="$STORE_PW"
+export PULSE_KEY_PASS="$KEY_PW"
+
+# Store password and file structure. keytool's own text is captured and never
+# printed, because it can quote the keystore path and entry names.
+if ! STORE_OUT="$(keytool -list -keystore "$KEYSTORE" -storepass:env PULSE_STORE_PASS 2>&1)"; then
+    rm -f "$KEYSTORE"
+    case "$STORE_OUT" in
+        *"password was incorrect"* | *"Cannot recover key"* | *"keystore password"*)
+            fail "RELEASE_KEYSTORE_PASSWORD was rejected by the keystore" ;;
+        *)
+            fail "RELEASE_KEYSTORE_BASE64 decoded to a file that keytool cannot read as a keystore" ;;
+    esac
+fi
+unset STORE_OUT
+
+# Alias. The store password is already known to be correct, so a failure here
+# is the alias.
+if ! ALIAS_OUT="$(keytool -list -keystore "$KEYSTORE" -storepass:env PULSE_STORE_PASS \
+        -alias "$KEY_ALIAS" 2>&1)"; then
+    rm -f "$KEYSTORE"
+    fail "alias not found in keystore: RELEASE_KEY_ALIAS does not name an entry in this keystore"
+fi
+unset ALIAS_OUT
+
+# Private-key access. keytool -list proves the store and the alias only, so a
+# certificate request is generated: that needs the private key, and therefore
+# the key password. The request goes to a temporary file and is deleted at once.
+CSR="$(mktemp)"
+if ! keytool -certreq -alias "$KEY_ALIAS" -keystore "$KEYSTORE" \
+        -storepass:env PULSE_STORE_PASS -keypass:env PULSE_KEY_PASS \
+        -file "$CSR" > /dev/null 2>&1; then
+    rm -f "$CSR" "$KEYSTORE"
+    fail "RELEASE_KEY_PASSWORD cannot access the private key: the key password was rejected"
+fi
+rm -f "$CSR"
+
+if [ -z "${GITHUB_ENV:-}" ]; then
+    rm -f "$KEYSTORE"
+    fail "GITHUB_ENV is not set; this script must run inside GitHub Actions"
+fi
+
+{
+    echo "RELEASE_KEYSTORE_PATH=$KEYSTORE"
+    echo "RELEASE_KEYSTORE_PASSWORD=$STORE_PW"
+    echo "RELEASE_KEY_ALIAS=$KEY_ALIAS"
+    echo "RELEASE_KEY_PASSWORD=$KEY_PW"
+} >> "$GITHUB_ENV"
+
+echo "Release signing inputs are valid. The keystore is in the runner temp directory and the four Gradle variables are in GITHUB_ENV."

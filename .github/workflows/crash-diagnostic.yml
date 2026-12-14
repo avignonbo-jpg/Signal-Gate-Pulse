@@ -125,41 +125,22 @@ jobs:
       - name: Grant Execute Permission for Gradle
         run: chmod +x android/gradlew
 
-      # Same signing setup as pulse-ci.yml's build-release job. If the four
-      # RELEASE_* secrets aren't configured in this repo yet, this step fails
-      # here with a clear Gradle signing error rather than silently producing
-      # an unusable APK — see signing-config-fail-closed (Chunk 4).
-      - name: Check release signing secrets are configured
+      # One signing implementation for both release jobs. The script fails
+      # closed: a missing, malformed or rejected input stops the job before the
+      # build, so no unsigned or throwaway-signed release APK is produced. It
+      # writes RELEASE_KEYSTORE_PATH and the three credential variables to
+      # GITHUB_ENV, so the build step below needs no env block of its own.
+      - name: Prepare release signing material
+        shell: bash
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: |
-          missing=""
-          [ -z "$RELEASE_KEYSTORE_BASE64" ] && missing="$missing RELEASE_KEYSTORE_BASE64"
-          [ -z "$RELEASE_KEYSTORE_PASSWORD" ] && missing="$missing RELEASE_KEYSTORE_PASSWORD"
-          [ -z "$RELEASE_KEY_ALIAS" ] && missing="$missing RELEASE_KEY_ALIAS"
-          [ -z "$RELEASE_KEY_PASSWORD" ] && missing="$missing RELEASE_KEY_PASSWORD"
-          if [ -n "$missing" ]; then
-            echo "::error::Release signing secrets not configured in this repo:$missing"
-            exit 1
-          fi
-          echo "All four release signing secrets are present."
-
-      - name: Decode release keystore
-        env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-        run: |
-          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+        run: bash scripts/prepare-release-signing.sh
 
       - name: Build Pulse Release APK
         working-directory: ./android
-        env:
-          RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
-          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: ./gradlew assemblePulseRelease --no-daemon --stacktrace
 
       - name: Run Emulator and Capture Diagnostic Logs

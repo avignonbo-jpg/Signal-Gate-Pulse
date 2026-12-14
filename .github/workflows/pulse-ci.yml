@@ -142,6 +142,10 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      # Fail closed: a missing, malformed or rejected signing input stops the
+      # job here, before any APK exists. No throwaway key is generated, so an
+      # unsigned or verification-signed release APK cannot be produced. The
+      # same script runs in crash-diagnostic.yml's crash-diagnostic-release job.
       - name: Prepare release signing material
         shell: bash
         env:
@@ -149,31 +153,7 @@ jobs:
           REAL_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           REAL_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           REAL_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          KEYSTORE="$RUNNER_TEMP/release.keystore"
-          if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$REAL_KEYSTORE_PASSWORD" ] \
-             && [ -n "$REAL_KEY_ALIAS" ] && [ -n "$REAL_KEY_PASSWORD" ]; then
-            printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
-            echo "Signing with the repository release keystore."
-            {
-              echo "RELEASE_KEYSTORE_PASSWORD=$REAL_KEYSTORE_PASSWORD"
-              echo "RELEASE_KEY_ALIAS=$REAL_KEY_ALIAS"
-              echo "RELEASE_KEY_PASSWORD=$REAL_KEY_PASSWORD"
-            } >> "$GITHUB_ENV"
-          else
-            echo "::warning::Release signing secrets are not set. Generating a throwaway keystore so that R8 and the release APK are still built and checked. This APK must NOT be distributed."
-            keytool -genkeypair -keystore "$KEYSTORE" -storetype PKCS12 \
-              -storepass ci-throwaway -keypass ci-throwaway \
-              -alias ci-throwaway -keyalg RSA -keysize 2048 -validity 1 \
-              -dname "CN=CI verification only, not for distribution"
-            {
-              echo "RELEASE_KEYSTORE_PASSWORD=ci-throwaway"
-              echo "RELEASE_KEY_ALIAS=ci-throwaway"
-              echo "RELEASE_KEY_PASSWORD=ci-throwaway"
-            } >> "$GITHUB_ENV"
-          fi
-          echo "RELEASE_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
+        run: bash scripts/prepare-release-signing.sh
 
       - name: Grant execute permission for gradlew
         run: chmod +x ./android/gradlew
@@ -214,14 +194,15 @@ jobs:
 
           bash scripts/check-16kb-alignment.sh "$APK"
 
-      - name: Upload Pulse Release APK
+      - name: Upload R8 mapping file
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: pulse-release-r8-mapping
-          # The signing secrets in this repo are real, so the release APK is a
-          # production-signed artifact. It is verified in the job and not
-          # published as a downloadable artifact; only the R8 report is.
+          # Only the R8 report is published. The release APK is verified in the
+          # job and is not a downloadable artifact, and no signing material is
+          # included: the keystore stays in the runner temp directory and the
+          # passwords stay in the job environment.
           path: android/app/build/outputs/mapping/**
           if-no-files-found: warn
           retention-days: 14
