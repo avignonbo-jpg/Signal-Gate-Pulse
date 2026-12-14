@@ -4,6 +4,19 @@
 > **Revision note.** Steps SG-0.1 to SG-9.3 were written against commit `afaa165` (see below).
 > Phase 10 was added after checking the Development Programme documents against this branch's source.
 > Task status is not tracked in this file; the ledger is the record of what was done.
+>
+> **2026-12-14 — stale phase-10 and R-6 statements, superseded but kept.** Three places below
+> describe the state at commit `afaa165` and no longer match the branch. They are left in place as
+> history; the ledger and the "Changes since snapshot" rows in `Source-Of-Truth.md` are the newer
+> record. (1) AP-10.2 cites `pulse-ci.yml:164` and `pulse-ci.yml:115` and says the release job is
+> "conditioned on a push to `consumer-v1`". The release job now runs on
+> `github.event_name == 'push'`, which on this workflow means the test bed. (2) AP-10.3 says
+> "`build.gradle` declares 4.5.5; 4.6.1 is forced only by an init script". `android/app/build.gradle:183`
+> now declares `net.zetetic:sqlcipher-android:4.6.1`, and `scripts/check-16kb-alignment.sh` runs on
+> the packaged APK in `pulse-ci.yml`. (3) The owner decision recorded under AP-10.3 and repeated as
+> open in R-6, "keep 4.5.5 or adopt 4.6.1", was resolved on 2026-12-13: 4.6.1 was adopted (commit
+> `48224f8`), so R-6 no longer carries an open SQLCipher decision.
+>
 
 ## Baseline and planning rules
 
