@@ -31,6 +31,9 @@ jobs:
           chmod +x ./scripts/check-architecture-drift.sh
           ./scripts/check-architecture-drift.sh
 
+      - name: Check action SHA pins
+        run: bash scripts/check-action-pins.sh
+
       - name: Check Production Ledger Update
         run: |
           chmod +x ./scripts/check-ledger-updated.sh

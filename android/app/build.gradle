@@ -67,8 +67,10 @@ android {
     // secrets and never committed to the repo. Generate an actual release
     // keystore out-of-band (e.g. `keytool -genkeypair ...`) and store it in
     // your CI secret manager — this config does not create one for you.
-    // If the env vars are unset, this intentionally fails the release build
-    // loudly rather than silently falling back to debug signing.
+    // If RELEASE_KEYSTORE_PATH is unset, signingConfigs.release has no storeFile
+    // and assemblePulseRelease produces an unsigned APK; it does not fall back
+    // to the debug key. The release CI jobs call scripts/prepare-release-signing.sh
+    // first, which fails closed before the build when signing material is missing.
     signingConfigs {
         release {
             def storeFilePath = System.getenv("RELEASE_KEYSTORE_PATH")
@@ -131,7 +133,7 @@ android {
 
     ksp {
         arg("room.incremental", "true")
-        // Required for MigrationTestHelper — SignalGateDatabase exports schema versions 1–3.
+        // Required for MigrationTestHelper — SignalGateDatabase exports schema versions 1–4.
         // Schema files written here should be committed to version control.
         arg("room.schemaLocation", "$projectDir/schemas")
     }
@@ -234,7 +236,7 @@ dependencies {
     androidTestImplementation 'androidx.test:rules:1.5.0' //noinspection GradleDependency — pinned, matched to androidx.test:core 1.5.0
     androidTestImplementation 'androidx.navigation:navigation-testing:2.7.7' //noinspection GradleDependency — aligned with navigation-compose
 
-    // Room MigrationTestHelper — validates MIGRATION_1_2 and MIGRATION_2_3 schemas against entity definitions.
+    // Room MigrationTestHelper — validates MIGRATION_1_2, MIGRATION_2_3 and MIGRATION_3_4 schemas against entity definitions.
     // Requires exportSchema = true in @Database (already set) and the
     // sourceSets.androidTest.assets.srcDirs declaration in android{} above.
     androidTestImplementation "androidx.room:room-testing:$room_version"

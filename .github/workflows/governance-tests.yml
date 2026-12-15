@@ -35,6 +35,8 @@ jobs:
           distribution: 'temurin'
       - name: Workflow trigger rules
         run: bash scripts/check-workflow-branches.sh
+      - name: Action SHA pins
+        run: bash scripts/check-action-pins.sh
       - name: Contract consistency
         run: bash scripts/check-contract.sh
       - name: Governance shell tests

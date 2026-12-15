@@ -70,6 +70,9 @@ set -uo pipefail
 COMPONENT="${1:?component (package/class) required}"
 PACKAGE="${2:?package required}"
 WORKSPACE_DIR="${3:?workspace dir required}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REDACT_PHONE_NUMBERS="$SCRIPT_DIR/redact-phone-numbers.sh"
+[ -f "$REDACT_PHONE_NUMBERS" ] || { echo "::error::redaction helper missing: $REDACT_PHONE_NUMBERS"; exit 2; }
 
 echo "=== Clearing logcat and starting capture ==="
 adb logcat -c
@@ -170,24 +173,24 @@ echo "=== WORKMANAGER STATE (community_sync) ==="
     echo "--- WorkManager service dump ---"
     adb shell dumpsys activity service com.signalgate.pulse.MainApplication 2>/dev/null | grep -A 20 -i "community_sync" || true
     adb shell dumpsys jobscheduler 2>/dev/null | grep -B5 -A 20 "androidx.work.impl.background.systemjob.SystemJobService" | grep -A 15 "$PACKAGE" || echo "No SystemJobService entries found for $PACKAGE"
-} | tee "$WORKSPACE_DIR/workmanager_state.txt"
+} | bash "$REDACT_PHONE_NUMBERS" | tee "$WORKSPACE_DIR/workmanager_state.txt"
 echo "=== END WORKMANAGER STATE ==="
 
 kill "$LOGCAT_PID" 2>/dev/null || true
-cp /tmp/full_logcat.txt "$WORKSPACE_DIR/full_logcat.txt"
+bash "$REDACT_PHONE_NUMBERS" < /tmp/full_logcat.txt > "$WORKSPACE_DIR/full_logcat.txt"
 
 echo "=== CRASH LOG ==="
 {
     grep -iE "AndroidRuntime|FATAL|Exception|Caused by|signalgate|SignalGateScreening|koin" /tmp/full_logcat.txt \
         || echo "No crash lines found"
-} | tee "$WORKSPACE_DIR/signalgate_diagnostic_logcat.txt"
+} | bash "$REDACT_PHONE_NUMBERS" | tee "$WORKSPACE_DIR/signalgate_diagnostic_logcat.txt"
 echo "=== END CRASH LOG ==="
 
 echo "=== SCREENING LOG (both simulated calls) ==="
 {
     grep -iE "SignalGateScreening|onScreenCall|TELECOM_ROLE_DIAGNOSTIC|Start proc.*$PACKAGE|Process.*$PACKAGE.*died|AUDIT_PERSIST_SUCCESS|AUDIT_PERSIST_TIMEOUT|PROCESS_KILL_TEST_RESULT" /tmp/full_logcat.txt \
         || echo "No screening-related lines found"
-} | tee "$WORKSPACE_DIR/signalgate_screening_log.txt"
+} | bash "$REDACT_PHONE_NUMBERS" | tee "$WORKSPACE_DIR/signalgate_screening_log.txt"
 echo "=== END SCREENING LOG ==="
 
 if [ "$LAUNCH_OK" -ne 1 ]; then

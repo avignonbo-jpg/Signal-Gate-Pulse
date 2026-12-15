@@ -7,7 +7,7 @@
   intent-action .workers.SyncBootReceiver android.intent.action.BOOT_COMPLETED
   intent-action .workers.SyncBootReceiver android.intent.action.MY_PACKAGE_REPLACED
 activity .MainActivity exported=true permission= enabled=
-application allowBackup=true
+application allowBackup=false
 application dataExtractionRules=@xml/data_extraction_rules
 application debuggable=
 application fullBackupContent=@xml/backup_rules
@@ -15,8 +15,8 @@ application name=.MainApplication
 application networkSecurityConfig=@xml/network_security_config
 application usesCleartextTraffic=
 receiver .CallActionReceiver exported=false permission= enabled=
-receiver .PhoneStateReceiver exported=true permission=android.permission.READ_PHONE_STATE enabled=
-receiver .workers.SyncBootReceiver exported=true permission= enabled=
+receiver .PhoneStateReceiver exported=false permission=android.permission.READ_PHONE_STATE enabled=
+receiver .workers.SyncBootReceiver exported=true permission=android.permission.RECEIVE_BOOT_COMPLETED enabled=
 service .SignalGateCallScreeningService exported=true permission=android.permission.BIND_SCREENING_SERVICE enabled=
 uses-permission android.permission.ANSWER_PHONE_CALLS
 uses-permission android.permission.INTERNET

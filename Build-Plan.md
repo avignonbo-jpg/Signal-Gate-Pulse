@@ -688,6 +688,7 @@ Added after the programme documents (`SIGNALGATE-PULSE-DEVELOPMENT-PROGRAMME`, B
 - **Files:** `dependency-scan.yml`; new `scripts/check-action-pins.sh`; new `scripts/tests/test_action_pins.sh`.
 - **Tests first:** fixture workflows (pinned passes, tag fails, SHA with comment passes).
 - **CI gate:** the script passes on the repository. **Size:** S. **Source:** programme T-105; AC-BLD-007.
+- **Implementation status (2026-12-15):** `dependency-scan.yml` now pins `actions/checkout@11d5960a326750d5838078e36cf38b85af677262`, `github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063` and `actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02`; `security-events: write` moved to the job. Added `scripts/check-action-pins.sh` and `scripts/tests/test_action_pins.sh`; run in `governance-tests.yml` and `pulse-ci.yml`. Local check: all 64 action references use a full commit SHA.
 
 ### AP-10.2 Exercise R8 on pull requests
 
@@ -749,7 +750,7 @@ Added after the programme documents (`SIGNALGATE-PULSE-DEVELOPMENT-PROGRAMME`, B
 
 ### AP-10.12 Decide the caller-number debug log (extends SG-7.2)
 
-- **Evidence:** `CallScreeningEngine.kt:76` logs the sanitized and normalized number with `Timber.d` and no `BuildConfig.DEBUG` check. `ReleaseTree` (`MainApplication.kt:247`) drops everything below WARN, so the line is not emitted by release builds as configured.
+- **Evidence:** `CallScreeningEngine.kt:76` logs the sanitized and normalized number with `Timber.d` and no `BuildConfig.DEBUG` check. `ReleaseTree` (`MainApplication.kt:247`) drops everything below WARN, so the line is not emitted by release builds as configured. **2026-12-15:** the separate `PendingCardRepository` phone-number log was removed during security hardening; this decision for `CallScreeningEngine` remains open.
 - **Exact tasks:** Owner chooses between recording a debug-only exception (scope, owner, expiry) and redacting. If an exception is chosen, gate the line on `BuildConfig.DEBUG` and add a drift rule that allows exactly that line. The other lineage chose an exception (its EX-06); that decision is not recorded on this branch and is not assumed.
 - **Size:** S. **Source:** programme T-110, T-413.
 
@@ -795,6 +796,16 @@ Each is a product or documentation decision for the owner; none blocks the SG ph
 - **Evidence:** no test kills the app process; Task B §7 marks this NOT VERIFIED. `SecurityUtils.kt:175` persists the wrapped passphrase with asynchronous `apply()`, which is a pre-existing risk. Owner decision 2026-12-15: defer this to a separate test-code task.
 - **Exact tasks:** first define the lifecycle semantics: force-stop versus process kill, fresh install versus existing database, SQLCipher key persistence, the expected state after restart, the emulator/API matrix, and cleanup/repeatability. Then add an isolated instrumented test that writes data, terminates the process, reopens the database and checks the data. Do not change the 166-test JVM expected count to make a gate pass; adding an instrumented test must keep `scripts/check-test-integrity.sh` intact. **Size:** M. **Source:** Task B §7 and §10 row 13; Task C Stage 1 review; owner decision 2026-12-15.
 - **Implementation status (2026-12-15):** implemented in `android/app/src/androidTest/kotlin/com/signalgate/pulse/database/ProcessDeathPersistenceTest.kt` and the two-phase force-stop harness in `scripts/check-sqlcipher-16kb-runtime.sh`. The semantics are recorded in that script: `pm clear` fresh data, production SQLCipher database, force-stop, cold reopen, marker cleanup, API 35 x86_64 16 KB emulator only. The test is skipped without the harness argument in the normal connected suite. Run `49473682883` attempt 2 (job `152304002714`, artifact `16849086515`) passed on the API 35 x86_64 16 KB emulator: write phase `OK (1 test)`, host force-stop, new-process verify phase `OK (1 test)`. **PASS (c) for force-stop; `SIGKILL`, power loss and physical/arm64 devices stay NOT VERIFIED.**
+
+### Task C security review fixes (2026-12-15)
+
+- **High — signing secrets:** `scripts/prepare-release-signing.sh` writes only `RELEASE_KEYSTORE_PATH` to `GITHUB_ENV`, removes the keystore and CSR on failure, and has `--cleanup`; both release workflows pass credential secrets in the build step env and run cleanup with `if: always()`. Shell test 36/36; failed 12 cases before the fix.
+- **Medium — manifest timestamp:** `ArtifactAuthenticityVerifier` binds `algorithm`, `signedAt` and payload in a domain-separated signed message; replay with edited `signedAt` is rejected by the existing test class (166 JVM tests unchanged). Live producer compatibility is NOT VERIFIED (no producer in repository).
+- **Medium — diagnostic logs:** `PendingCardRepository` no longer logs phone numbers; `scripts/redact-phone-numbers.sh` filters dashed, spaced, parenthesized and international numbers; launch and device capture scripts use it before artifacts are uploaded. Tests: `scripts/tests/test_redaction.sh`.
+- **Medium — dependency workflow:** actions pinned (see AP-10.1), permissions least-privilege, `scripts/check-action-pins.sh` gate added.
+- **Low/Medium — manifest and comments:** `allowBackup=false`; `PhoneStateReceiver` `exported=false`; `SyncBootReceiver` requires `RECEIVE_BOOT_COMPLETED` permission; `manifest-register.txt` updated; stale signing and Room comments in `build.gradle` corrected.
+- **Low/Medium — AAR checksum:** `scripts/check-16kb-alignment.sh` verifies the downloaded Maven AAR SHA-256 against the published `.sha256`; test `scripts/tests/test_16kb_checksum.sh`.
+- **Still NOT VERIFIED (unchanged):** physical/arm64 16 KB device, `SIGKILL`/power loss, direct 1→4 upgrade, `PRAGMA integrity_check`, Keystore invalidation at runtime, release APK on a device, and live FTC mirror manifest signed with the new message.
 
 ### Programme items deliberately not adopted
 

@@ -56,7 +56,7 @@
 
     <application
         android:name=".MainApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -102,10 +102,12 @@
             </intent-filter>
         </service>
 
+        <!-- Inert receiver. Not exported: the app needs no external trigger, and
+             the no-op handler does not depend on receiving system broadcasts. -->
         <receiver
             android:name=".PhoneStateReceiver"
             android:permission="android.permission.READ_PHONE_STATE"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.PHONE_STATE" />
             </intent-filter>
@@ -118,9 +120,12 @@
         <!-- Phase 4.11: reschedules CommunitySyncWorker after reboot and app update.
              BOOT_COMPLETED fires after reboot. MY_PACKAGE_REPLACED fires after OTA
              update — OS does NOT send BOOT_COMPLETED on update, so both are needed.
-             exported=true required for BOOT_COMPLETED on Android 12+. -->
+             exported=true required for BOOT_COMPLETED on Android 12+. The receiver
+             permission restricts senders to holders of RECEIVE_BOOT_COMPLETED
+             (the system holds it); both filter actions are protected broadcasts. -->
         <receiver
             android:name=".workers.SyncBootReceiver"
+            android:permission="android.permission.RECEIVE_BOOT_COMPLETED"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

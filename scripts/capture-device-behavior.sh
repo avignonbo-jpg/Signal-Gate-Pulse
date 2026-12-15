@@ -34,8 +34,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# Redact phone-number-like strings (7+ digits, optional leading +) everywhere we write.
-redact() { if [ "$RAW" -eq 1 ]; then cat; else sed -E 's/\+?[0-9]{7,}/[REDACTED-NUMBER]/g'; fi; }
+# Redact phone-number-like strings everywhere we write, including numbers with
+# dashes, spaces, dots or parentheses. The shared filter has its own self-test.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REDACT_SCRIPT="$SCRIPT_DIR/redact-phone-numbers.sh"
+redact() { if [ "$RAW" -eq 1 ]; then cat; else bash "$REDACT_SCRIPT"; fi; }
 
 if [ "$SELF_TEST" -eq 1 ]; then
   RAW=0
@@ -54,6 +57,22 @@ if [ "$SELF_TEST" -eq 1 ]; then
     echo 'PASS: international number masked'
   else
     echo "FAIL: international number was not masked: $result"
+    failures=$((failures + 1))
+  fi
+
+  result=$(printf '%s' 'Call 555-123-4567' | redact)
+  if [ "$result" = 'Call [REDACTED-NUMBER]' ]; then
+    echo 'PASS: dashed number masked'
+  else
+    echo "FAIL: dashed number was not masked: $result"
+    failures=$((failures + 1))
+  fi
+
+  result=$(printf '%s' 'Call (555) 123-4567' | redact)
+  if [ "$result" = 'Call [REDACTED-NUMBER]' ]; then
+    echo 'PASS: parenthesized number masked'
+  else
+    echo "FAIL: parenthesized number was not masked: $result"
     failures=$((failures + 1))
   fi
 
