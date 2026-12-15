@@ -31,7 +31,9 @@
 #
 # Limit: this check proves that the supplied key password opens the private key
 # of the supplied keystore. It does not prove the identity of the certificate.
-# A certificate-digest check against an expected value is not implemented.
+# Each release job checks the built APK's signer certificate identity with
+# scripts/check-release-signer.sh against the non-secret RELEASE_CERT_SHA256
+# repository variable.
 ##############################################################################
 set -euo pipefail
 

@@ -143,6 +143,18 @@ jobs:
         working-directory: ./android
         run: ./gradlew assemblePulseRelease --no-daemon --stacktrace
 
+      - name: Verify release signer certificate
+        shell: bash
+        env:
+          RELEASE_CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          APK="$(find android/app/build/outputs/apk -name 'app-pulse-release.apk' -print -quit)"
+          test -n "$APK" || { echo "::error::release APK not found"; exit 1; }
+          BUILDTOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          export PATH="$BUILDTOOLS:$PATH"
+          bash scripts/check-release-signer.sh "$APK"
+
       - name: Run Emulator and Capture Diagnostic Logs
         uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
         with:

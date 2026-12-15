@@ -162,8 +162,10 @@ jobs:
         working-directory: ./android
         run: ./gradlew :app:assemblePulseRelease --stacktrace --no-daemon
 
-      - name: Verify R8 output, SQLCipher keep rules and 16 KB support
+      - name: Verify R8 output, SQLCipher keep rules, release signer and 16 KB support
         shell: bash
+        env:
+          RELEASE_CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
         run: |
           set -euo pipefail
           APK="$(find android/app/build/outputs/apk -name 'app-pulse-release.apk' -print -quit)"
@@ -184,13 +186,7 @@ jobs:
 
           BUILDTOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           export PATH="$BUILDTOOLS:$PATH"
-          CERT="$(apksigner verify --print-certs "$APK" | grep -m1 'certificate DN')" \
-            || CERT=""
-          [ -n "$CERT" ] || { echo "::error::apksigner reported no signer for the release APK"; exit 1; }
-          echo "Signer: $CERT"
-          case "$CERT" in
-            *"CN=Android Debug"*) echo "::error::release APK is signed with the debug key"; exit 1 ;;
-          esac
+          bash scripts/check-release-signer.sh "$APK"
 
           bash scripts/check-16kb-alignment.sh "$APK"
 
