@@ -13,7 +13,7 @@
 #   6. every evidence identifier in the register exists in the Source-Of-Truth, or is a
 #      defined rule written without its AC- prefix.
 # Optional: --plan FILE also requires every AC- identifier in the plan to be a defined rule
-# (informational until the plan's AC-0nn citations are re-derived; see Build-Plan.md R-1).
+# (run by Governance Tests against Build-Plan.md; R-1 mapping is proposed pending owner review).
 #
 # Usage: check-contract.sh [--contract F] [--sot F] [--plan F]      Exit: 0 ok, 1 findings, 2 usage
 ##############################################################################

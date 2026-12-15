@@ -259,6 +259,8 @@ This document is advisory. It is not a merge approval, not a release approval, a
 
 Findings outside the scope of this assessment. They are recorded so they are not lost, and were not changed.
 
+**Build-plan triage (2026-12-15):** build-relevant items from this list are tracked in `Build-Plan.md` Phase 10: AP-10.18 (`apply()`), AP-10.19 (remaining `|| true`), AP-10.20 (redundant 4.6.1 override), AP-10.21 (blanket ProGuard keep), AP-10.22 (`sqlcipher_mlock` observation), AP-10.23 (retention) and AP-10.24 (threat model). Items with no build reason stay out of scope; the per-item decision table is in `Build-Plan.md`.
+
 - `SecurityUtils.kt:175` persists the wrapped passphrase marker with `apply()` (asynchronous). A process death can lose it and send the next start through the database reset path.
 - The 16 KB emulator logs show `sqlcipher: ERROR MEMORY sqlcipher_mlock: mlock() returned -1 errno=12` on both attempts (2 logcat files per attempt); no proven link to the attempt-1 crash, not actioned.
 - Pre-existing fail-open patterns outside this change: `device-capture.yml:38` and `generate-room-schema.yml:45,48` use `|| true`.
