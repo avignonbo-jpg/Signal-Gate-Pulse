@@ -688,7 +688,7 @@ Added after the programme documents (`SIGNALGATE-PULSE-DEVELOPMENT-PROGRAMME`, B
 - **Files:** `dependency-scan.yml`; new `scripts/check-action-pins.sh`; new `scripts/tests/test_action_pins.sh`.
 - **Tests first:** fixture workflows (pinned passes, tag fails, SHA with comment passes).
 - **CI gate:** the script passes on the repository. **Size:** S. **Source:** programme T-105; AC-BLD-007.
-- **Implementation status (2026-12-15):** `dependency-scan.yml` now pins `actions/checkout@11d5960a326750d5838078e36cf38b85af677262`, `github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063` and `actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02`; `security-events: write` moved to the job. Added `scripts/check-action-pins.sh` and `scripts/tests/test_action_pins.sh`; run in `governance-tests.yml` and `pulse-ci.yml`. Local check: all 64 action references use a full commit SHA.
+- **Implementation status (2026-12-15):** `dependency-scan.yml` now pins `actions/checkout@11d5960a326750d5838078e36cf38b85af677262`, `github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063` and `actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02`; `security-events: write` moved to the job. Added `scripts/check-action-pins.sh` and `scripts/tests/test_action_pins.sh`; run in `governance-tests.yml` and `pulse-ci.yml`. Local check: all 64 action references use a full commit SHA. CI on `2a5bc3d`: Governance Tests run `49525281145` and Dependency and CVE Scan run `49525281115` succeeded; Pulse Consumer CI debug job `152475111255` passed the `Check action SHA pins` step.
 
 ### AP-10.2 Exercise R8 on pull requests
 
@@ -805,6 +805,7 @@ Each is a product or documentation decision for the owner; none blocks the SG ph
 - **Medium — dependency workflow:** actions pinned (see AP-10.1), permissions least-privilege, `scripts/check-action-pins.sh` gate added.
 - **Low/Medium — manifest and comments:** `allowBackup=false`; `PhoneStateReceiver` `exported=false`; `SyncBootReceiver` requires `RECEIVE_BOOT_COMPLETED` permission; `manifest-register.txt` updated; stale signing and Room comments in `build.gradle` corrected.
 - **Low/Medium — AAR checksum:** `scripts/check-16kb-alignment.sh` verifies the downloaded Maven AAR SHA-256 against the published `.sha256`; test `scripts/tests/test_16kb_checksum.sh`.
+- **CI evidence (2026-12-15, class c):** Pulse Consumer CI run `49525281126` on `2a5bc3d` succeeded: debug job `152475111255` (166 JVM tests, lint, action pins), release job `152478455640` (signing prep, build, cleanup log, signer digest match, 16 KB alignment), mapping verify `152480672645`. Pulse Instrumented Tests `49525281071` and 16 KB runtime `49525281072` attempt 1 (49 connected tests, process-death write/verify `OK (1 test)`) succeeded. Governance `49525281145`, Dependency `49525281115`, Secret Scan `49525281148` succeeded. Compose Metrics `49525281101` attempt 1 failed on Maven Central HTTP 429 (infrastructure); attempt 2 passed (job `152481234263`).
 - **Still NOT VERIFIED (unchanged):** physical/arm64 16 KB device, `SIGKILL`/power loss, direct 1→4 upgrade, `PRAGMA integrity_check`, Keystore invalidation at runtime, release APK on a device, and live FTC mirror manifest signed with the new message.
 
 ### Programme items deliberately not adopted
