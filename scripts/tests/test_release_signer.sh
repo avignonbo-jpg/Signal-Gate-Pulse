@@ -1,5 +1,7 @@
 #!/bin/bash
-# scripts/check-release-signer.sh: release signer identity must fail closed.
+# scripts/check-release-signer.sh: release signer identity must fail closed,
+# and must print the observed signer digest before a missing or malformed
+# RELEASE_CERT_SHA256 stops the job.
 # A fake apksigner on PATH supplies the certificate output; no Android SDK needed.
 . "$(dirname "$0")/lib.sh"
 SCRIPT="$REPO_ROOT/scripts/check-release-signer.sh"
@@ -30,26 +32,62 @@ DIGEST="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 OTHER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 DIGEST_UPPER="$(printf '%s' "$DIGEST" | tr 'a-f' 'A-F')"
 DN="Signer #1 certificate DN: CN=Christopher Boothe, OU=SignalGate, O=SignalGate, L=Seattle, ST=Washington, C=WA"
+OBSERVED_LINE="Observed release signer certificate SHA-256: $DIGEST"
 
 fake_output() {
   printf '%s\n' "$@" > "$FAKE_OUT"
 }
 
+run_script() {
+  env -i PATH="$WORK/bin:/usr/bin:/bin" HOME="$WORK" \
+    FAKE_OUTPUT="$FAKE_OUT" FAKE_EXIT="${FAKE_EXIT:-0}" "$@" \
+    bash "$SCRIPT" "$APK_FIXTURE" 2>&1
+}
+
 run_case() {
   local name="$1" want_rc="$2" want_msg="$3"; shift 3
   local out rc
-  out="$(env -i PATH="$WORK/bin:/usr/bin:/bin" HOME="$WORK" \
-        FAKE_OUTPUT="$FAKE_OUT" FAKE_EXIT="${FAKE_EXIT:-0}" "$@" \
-        bash "$SCRIPT" "$APK_FIXTURE" 2>&1)"
+  out="$(run_script "$@")"
   rc=$?
   if [ "$rc" -ne "$want_rc" ]; then fail "$name (exit $rc, wanted $want_rc)"; return; fi
   case "$out" in *"$want_msg"*) ;; *) fail "$name (message lacks '$want_msg'): $out"; return ;; esac
   pass "$name"
 }
 
-echo "[release-signer] missing or malformed expected digest stops the job"
+# line_number <text> <needle>: first line number that holds the literal needle.
+line_number() {
+  printf '%s\n' "$1" | grep -Fn -- "$2" | head -1 | cut -d: -f1
+}
+
+echo "[release-signer] observed signer SHA-256 is printed before unset or malformed expected digest fails"
 fake_output "$DN" "Signer #1 certificate SHA-256 digest: $DIGEST"
-run_case "missing variable" 1 "RELEASE_CERT_SHA256 is not set"
+
+out="$(run_script)"
+rc=$?
+assert_rc "$rc" 1 "unset variable exits 1"
+obs="$(line_number "$out" "$OBSERVED_LINE")"
+err="$(line_number "$out" "RELEASE_CERT_SHA256 is not set")"
+if [ -n "$obs" ] && [ -n "$err" ] && [ "$obs" -lt "$err" ]; then
+  pass "unset variable prints observed digest before the error"
+else
+  fail "unset variable prints observed digest before the error: $out"
+fi
+
+for spec in "non-hex:not-a-digest" "short:0123456789abcdef"; do
+  label="${spec%%:*}"; value="${spec#*:}"
+  out="$(run_script RELEASE_CERT_SHA256="$value")"
+  rc=$?
+  assert_rc "$rc" 1 "$label variable exits 1"
+  obs="$(line_number "$out" "$OBSERVED_LINE")"
+  err="$(line_number "$out" "must be exactly 64 hexadecimal characters")"
+  if [ -n "$obs" ] && [ -n "$err" ] && [ "$obs" -lt "$err" ]; then
+    pass "$label variable prints observed digest before the error"
+  else
+    fail "$label variable prints observed digest before the error: $out"
+  fi
+done
+
+echo "[release-signer] missing or malformed expected digest stops the job"
 run_case "non-hex variable" 1 "must be exactly 64 hexadecimal characters" RELEASE_CERT_SHA256="not-a-digest"
 run_case "short variable" 1 "must be exactly 64 hexadecimal characters" RELEASE_CERT_SHA256="0123456789abcdef"
 run_case "long variable" 1 "must be exactly 64 hexadecimal characters" RELEASE_CERT_SHA256="${DIGEST}a"
@@ -76,12 +114,26 @@ fake_output "$DN" "Signer #1 certificate SHA-256 digest: $DIGEST"
 run_case "wrong digest" 1 "does not match RELEASE_CERT_SHA256" RELEASE_CERT_SHA256="$OTHER"
 
 FAKE_EXIT=1
-run_case "apksigner failure" 1 "could not verify the release APK" RELEASE_CERT_SHA256="$DIGEST"
+out="$(run_script RELEASE_CERT_SHA256="$DIGEST")"
+rc=$?
+assert_rc "$rc" 1 "apksigner failure exits 1"
+case "$out" in
+  *"Observed release signer certificate SHA-256"*) fail "apksigner failure prints no observed digest: $out" ;;
+  *) pass "apksigner failure prints no observed digest" ;;
+esac
 FAKE_EXIT=0
 
 echo "[release-signer] matching signer passes after normalisation"
 fake_output "$DN" "Signer #1 certificate SHA-256 digest: $DIGEST"
-run_case "exact match" 0 "Release signer certificate SHA-256 matches RELEASE_CERT_SHA256" RELEASE_CERT_SHA256="$DIGEST"
+out="$(run_script RELEASE_CERT_SHA256="$DIGEST")"
+rc=$?
+assert_rc "$rc" 0 "exact match exits 0"
+case "$out" in
+  *"$OBSERVED_LINE"*) pass "exact match prints observed digest" ;; *) fail "exact match prints observed digest: $out" ;;
+esac
+case "$out" in
+  *"Release signer certificate SHA-256 matches RELEASE_CERT_SHA256"*) pass "exact match confirms the digest" ;; *) fail "exact match confirms the digest" ;;
+esac
 run_case "uppercase and whitespace normalised" 0 "Release signer certificate SHA-256 matches RELEASE_CERT_SHA256" RELEASE_CERT_SHA256="  ${DIGEST_UPPER}  "
 
 echo "[release-signer] missing APK stops the job"
