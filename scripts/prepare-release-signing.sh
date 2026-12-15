@@ -3,6 +3,7 @@
 # SignalGate Pulse — fail-closed release signing preparation
 #
 # Usage: bash scripts/prepare-release-signing.sh
+#        bash scripts/prepare-release-signing.sh --cleanup
 #
 # Both release-producing jobs call this one script: pulse-ci.yml
 # (build-release) and crash-diagnostic.yml (crash-diagnostic-release).
@@ -17,13 +18,22 @@
 # pulse-ci.yml can keep its existing env mapping. Every message names the
 # canonical RELEASE_* secret.
 #
-# Success: RELEASE_KEYSTORE_PATH, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS
-# and RELEASE_KEY_PASSWORD are appended to $GITHUB_ENV, and the script exits 0.
+# Success: only RELEASE_KEYSTORE_PATH is appended to $GITHUB_ENV, and the
+# script exits 0. Passwords and the alias are never written to GITHUB_ENV, so
+# later steps and third-party actions do not receive them. The release build
+# step reads the three credential secrets directly from its own env block,
+# which android/app/build.gradle maps to the signing config.
+#
+# Cleanup (--cleanup): removes $RUNNER_TEMP/release.keystore and exits 0. The
+# release workflows call it with `if: always()` after the build step, so the
+# decoded keystore does not outlive the job on the runner.
 #
 # Failure: one ::error:: line names the input that is missing or rejected, and
 # the script exits 1. No input value, password, keystore content or certificate
 # metadata is printed. Passwords are passed to keytool through the environment,
-# not on the command line, so they do not appear in the process arguments.
+# not on the command line, so they do not appear in the process arguments. An
+# unexpected exit also removes the keystore and any temporary certificate
+# request.
 #
 # Fail-closed: no APK is built when this script fails. android/app/build.gradle
 # sets signingConfigs.release from the same variables, and AGP rejects a release
@@ -41,6 +51,30 @@ fail() {
     echo "::error::Release signing: $1"
     exit 1
 }
+
+KEYSTORE=""
+CSR=""
+cleanup_on_error() {
+    local rc=$?
+    if [ "$rc" -ne 0 ]; then
+        if [ -n "$CSR" ]; then rm -f "$CSR"; fi
+        if [ -n "$KEYSTORE" ]; then rm -f "$KEYSTORE"; fi
+    fi
+}
+trap cleanup_on_error EXIT
+
+if [ "${1:-}" = "--cleanup" ]; then
+    if [ $# -ne 1 ]; then fail "--cleanup takes no other arguments"; fi
+    if [ -z "${RUNNER_TEMP:-}" ]; then
+        fail "RUNNER_TEMP is not set; cannot locate the temporary keystore"
+    fi
+    rm -f "$RUNNER_TEMP/release.keystore"
+    echo "Release signing material removed from the runner temp directory."
+    exit 0
+fi
+if [ $# -ne 0 ]; then
+    fail "unsupported argument: $1"
+fi
 
 # first_set <name>... : value of the first non-empty variable, else nothing.
 first_set() {
@@ -86,11 +120,9 @@ mkdir -p "$KEYSTORE_BASE"
 KEYSTORE="$KEYSTORE_BASE/release.keystore"
 
 if ! printf '%s' "$PAYLOAD" | base64 --decode > "$KEYSTORE" 2>/dev/null; then
-    rm -f "$KEYSTORE"
     fail "RELEASE_KEYSTORE_BASE64 could not be decoded"
 fi
 if [ ! -s "$KEYSTORE" ]; then
-    rm -f "$KEYSTORE"
     fail "RELEASE_KEYSTORE_BASE64 decoded to an empty file"
 fi
 
@@ -102,7 +134,6 @@ export PULSE_KEY_PASS="$KEY_PW"
 # Store password and file structure. keytool's own text is captured and never
 # printed, because it can quote the keystore path and entry names.
 if ! STORE_OUT="$(keytool -list -keystore "$KEYSTORE" -storepass:env PULSE_STORE_PASS 2>&1)"; then
-    rm -f "$KEYSTORE"
     case "$STORE_OUT" in
         *"password was incorrect"* | *"Cannot recover key"* | *"keystore password"*)
             fail "RELEASE_KEYSTORE_PASSWORD was rejected by the keystore" ;;
@@ -116,7 +147,6 @@ unset STORE_OUT
 # is the alias.
 if ! ALIAS_OUT="$(keytool -list -keystore "$KEYSTORE" -storepass:env PULSE_STORE_PASS \
         -alias "$KEY_ALIAS" 2>&1)"; then
-    rm -f "$KEYSTORE"
     fail "alias not found in keystore: RELEASE_KEY_ALIAS does not name an entry in this keystore"
 fi
 unset ALIAS_OUT
@@ -128,21 +158,17 @@ CSR="$(mktemp)"
 if ! keytool -certreq -alias "$KEY_ALIAS" -keystore "$KEYSTORE" \
         -storepass:env PULSE_STORE_PASS -keypass:env PULSE_KEY_PASS \
         -file "$CSR" > /dev/null 2>&1; then
-    rm -f "$CSR" "$KEYSTORE"
     fail "RELEASE_KEY_PASSWORD cannot access the private key: the key password was rejected"
 fi
 rm -f "$CSR"
+CSR=""
 
 if [ -z "${GITHUB_ENV:-}" ]; then
-    rm -f "$KEYSTORE"
     fail "GITHUB_ENV is not set; this script must run inside GitHub Actions"
 fi
 
-{
-    echo "RELEASE_KEYSTORE_PATH=$KEYSTORE"
-    echo "RELEASE_KEYSTORE_PASSWORD=$STORE_PW"
-    echo "RELEASE_KEY_ALIAS=$KEY_ALIAS"
-    echo "RELEASE_KEY_PASSWORD=$KEY_PW"
-} >> "$GITHUB_ENV"
+# Only the non-secret path is exported. The release build step receives the
+# three credential secrets from its own env block, directly from `secrets.*`.
+echo "RELEASE_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
 
-echo "Release signing inputs are valid. The keystore is in the runner temp directory and the four Gradle variables are in GITHUB_ENV."
+echo "Release signing inputs are valid. The keystore path is in GITHUB_ENV; passwords are not exported. Run with --cleanup after the build to remove the keystore."

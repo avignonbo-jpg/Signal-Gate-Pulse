@@ -52,8 +52,17 @@ run_case() {
   if [ "$rc" -ne 0 ] && [ -f "$rt/release.keystore" ]; then
     fail "$name (keystore left behind after failure)"; return
   fi
-  if [ "$rc" -eq 0 ] && ! grep -Fq "RELEASE_KEYSTORE_PATH=$rt/release.keystore" "$genv"; then
-    fail "$name (GITHUB_ENV lacks the keystore path)"; return
+  if [ "$rc" -eq 0 ]; then
+    if ! grep -Fxq "RELEASE_KEYSTORE_PATH=$rt/release.keystore" "$genv"; then
+      fail "$name (GITHUB_ENV lacks the keystore path)"; return
+    fi
+    # Passwords and alias must never be exported through GITHUB_ENV, where every
+    # later step (including third-party actions) would receive them.
+    for forbidden in RELEASE_KEYSTORE_PASSWORD RELEASE_KEY_PASSWORD RELEASE_KEY_ALIAS storepw123 keypw456 abc123; do
+      if grep -Fq -- "$forbidden" "$genv"; then
+        fail "$name (GITHUB_ENV contains '$forbidden')"; return
+      fi
+    done
   fi
   pass "$name"
 }
@@ -92,17 +101,50 @@ assert_rc "$rc" 1 "unset GITHUB_ENV exits 1"
 case "$out" in *"GITHUB_ENV is not set"*) pass "unset GITHUB_ENV says why" ;; *) fail "unset GITHUB_ENV says why" ;; esac
 [ -f "$RT/release.keystore" ] && fail "unset GITHUB_ENV leaves no keystore" || pass "unset GITHUB_ENV leaves no keystore"
 
-echo "[signing-prep] valid inputs pass and reach GITHUB_ENV"
-run_case "positive control (JKS)" 0 "Release signing inputs are valid" 4 \
+echo "[signing-prep] valid inputs pass and only the keystore path reaches GITHUB_ENV"
+run_case "positive control (JKS)" 0 "Release signing inputs are valid" 1 \
   RELEASE_KEYSTORE_BASE64="$B64_JKS" RELEASE_KEYSTORE_PASSWORD=storepw123 RELEASE_KEY_ALIAS=testalias RELEASE_KEY_PASSWORD=keypw456
-run_case "pulse-ci REAL_* names" 0 "Release signing inputs are valid" 4 \
+run_case "pulse-ci REAL_* names" 0 "Release signing inputs are valid" 1 \
   RELEASE_KEYSTORE_BASE64="$B64_JKS" REAL_KEYSTORE_PASSWORD=storepw123 REAL_KEY_ALIAS=testalias REAL_KEY_PASSWORD=keypw456
 
 # Documents a known limit: PKCS12 stores the key password with the entry, so a
 # wrong key password is not detectable. If this case ever fails, keytool changed.
 echo "[signing-prep] PKCS12 limit probe (expected to pass; records the limit)"
-run_case "PKCS12 with wrong key password passes" 0 "Release signing inputs are valid" 4 \
+run_case "PKCS12 with wrong key password passes" 0 "Release signing inputs are valid" 1 \
   RELEASE_KEYSTORE_BASE64="$B64_P12" RELEASE_KEYSTORE_PASSWORD=abc123 RELEASE_KEY_ALIAS=p12alias RELEASE_KEY_PASSWORD=wrongpw
+
+echo "[signing-prep] cleanup removes the keystore from RUNNER_TEMP"
+CRT="$(mktemp -d "$WORK/rt.XXXXXX")"
+CENV="$CRT/github_env"; : > "$CENV"
+out="$(env -i PATH="$PATH" HOME="$WORK" RUNNER_TEMP="$CRT" GITHUB_ENV="$CENV" \
+      RELEASE_KEYSTORE_BASE64="$B64_JKS" RELEASE_KEYSTORE_PASSWORD=storepw123 \
+      RELEASE_KEY_ALIAS=testalias RELEASE_KEY_PASSWORD=keypw456 bash "$SCRIPT" 2>&1)"
+rc=$?
+assert_rc "$rc" 0 "prep succeeds before cleanup"
+[ -f "$CRT/release.keystore" ] && pass "prep leaves the keystore for the build step" || fail "prep leaves the keystore for the build step"
+out="$(env -i PATH="$PATH" RUNNER_TEMP="$CRT" bash "$SCRIPT" --cleanup 2>&1)"
+rc=$?
+assert_rc "$rc" 0 "cleanup exits 0"
+[ ! -e "$CRT/release.keystore" ] && pass "cleanup removes release.keystore" || fail "cleanup removes release.keystore"
+case "$out" in *"Release signing material removed"*) pass "cleanup says what it removed" ;; *) fail "cleanup says what it removed" ;; esac
+out="$(env -i PATH="$PATH" RUNNER_TEMP="$CRT" bash "$SCRIPT" --cleanup 2>&1)"
+rc=$?
+assert_rc "$rc" 0 "cleanup is idempotent when no keystore remains"
+out="$(env -i PATH="$PATH" bash "$SCRIPT" --cleanup 2>&1)"
+rc=$?
+assert_rc "$rc" 1 "cleanup without RUNNER_TEMP exits 1"
+case "$out" in *"RUNNER_TEMP is not set"*) pass "cleanup without RUNNER_TEMP says why" ;; *) fail "cleanup without RUNNER_TEMP says why" ;; esac
+
+echo "[signing-prep] both release workflows remove the keystore and do not rely on GITHUB_ENV passwords"
+for wf in pulse-ci.yml crash-diagnostic.yml; do
+  f="$REPO_ROOT/.github/workflows/$wf"
+  grep -Fq 'bash scripts/prepare-release-signing.sh --cleanup' "$f" && pass "$wf runs the cleanup" || fail "$wf runs the cleanup"
+  build_block="$WORK/$wf.build"
+  awk '/- name: Build Pulse Release APK/{f=1; next} /^      - name:/{if(f) exit} f' "$f" > "$build_block"
+  grep -Fq 'RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}' "$build_block" && pass "$wf passes the store password to the build step" || fail "$wf passes the store password to the build step"
+  grep -Fq 'RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}' "$build_block" && pass "$wf passes the alias to the build step" || fail "$wf passes the alias to the build step"
+  grep -Fq 'RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}' "$build_block" && pass "$wf passes the key password to the build step" || fail "$wf passes the key password to the build step"
+done
 
 echo "[signing-prep] no secret value reaches the output"
 for s in storepw123 keypw456 abc123; do

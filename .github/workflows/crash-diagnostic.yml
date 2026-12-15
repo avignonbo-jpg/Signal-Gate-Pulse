@@ -128,8 +128,8 @@ jobs:
       # One signing implementation for both release jobs. The script fails
       # closed: a missing, malformed or rejected input stops the job before the
       # build, so no unsigned or throwaway-signed release APK is produced. It
-      # writes RELEASE_KEYSTORE_PATH and the three credential variables to
-      # GITHUB_ENV, so the build step below needs no env block of its own.
+      # writes only RELEASE_KEYSTORE_PATH to GITHUB_ENV; the build step below
+      # receives the credential secrets through its own env block.
       - name: Prepare release signing material
         shell: bash
         env:
@@ -141,7 +141,16 @@ jobs:
 
       - name: Build Pulse Release APK
         working-directory: ./android
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: ./gradlew assemblePulseRelease --no-daemon --stacktrace
+
+      - name: Remove release signing material
+        if: always()
+        shell: bash
+        run: bash scripts/prepare-release-signing.sh --cleanup
 
       - name: Verify release signer certificate
         shell: bash
