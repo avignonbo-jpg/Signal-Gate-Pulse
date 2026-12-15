@@ -206,3 +206,47 @@ jobs:
           path: android/app/build/outputs/mapping/**
           if-no-files-found: warn
           retention-days: 14
+
+  verify-release-r8-mapping:
+    name: Pulse Release — Verify R8 Mapping Artifact
+    runs-on: ubuntu-24.04
+    needs: build-release
+    permissions:
+      actions: read
+      contents: read
+
+    steps:
+      - name: Download uploaded R8 mapping artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: pulse-release-r8-mapping
+          path: ${{ runner.temp }}/r8-mapping-verify
+
+      - name: Verify uploaded R8 mapping artifact contents
+        shell: bash
+        env:
+          VERIFY_DIR: ${{ runner.temp }}/r8-mapping-verify
+        run: |
+          set -euo pipefail
+          test -d "$VERIFY_DIR" || { echo "::error::mapping artifact directory is missing"; exit 1; }
+          find "$VERIFY_DIR" -type f -print
+          MAP="$(find "$VERIFY_DIR" -type f -name 'mapping.txt' -print -quit)"
+          test -n "$MAP" || { echo "::error::uploaded artifact has no mapping.txt"; exit 1; }
+          test -s "$MAP" || { echo "::error::uploaded mapping.txt is empty"; exit 1; }
+
+          # The same identity lines that the build job checks must survive the
+          # artifact upload and download. A missing line means the uploaded
+          # mapping is not the verified one, or the keep rules were lost.
+          for c in SQLiteDatabase SQLiteCustomFunction SupportOpenHelperFactory; do
+            grep -q "^net\\.zetetic\\.database\\.sqlcipher\\.$c -> net\\.zetetic\\.database\\.sqlcipher\\.$c:" "$MAP" \
+              || { echo "::error::uploaded mapping.txt is missing the kept identity line for net.zetetic.database.sqlcipher.$c"; exit 1; }
+          done
+
+          # The release job publishes only R8 outputs. Refuse an artifact that
+          # contains an APK, an app bundle or any signing file.
+          BAD="$(find "$VERIFY_DIR" -type f \( -name '*.apk' -o -name '*.aab' -o -name '*.jks' -o -name '*.keystore' -o -name '*.p12' \) -print)"
+          if [ -n "$BAD" ]; then
+            echo "::error::uploaded mapping artifact contains a release binary or signing file: $BAD"
+            exit 1
+          fi
+          echo "Uploaded R8 mapping artifact verified: mapping.txt is non-empty, keeps the three SQLCipher classes, and contains no APK or signing file."

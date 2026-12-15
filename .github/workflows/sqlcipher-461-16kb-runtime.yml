@@ -3,7 +3,8 @@ name: SQLCipher 4.6.1 — 16 KB Page Runtime
 # Task C: run the instrumented suite on an Android 15 (API 35) x86_64
 # 16 KB page-size emulator image. The declared dependency is
 # net.zetetic:sqlcipher-android:4.6.1; no Gradle override is used.
-# Test-bed only. No fail-open constructs.
+# Test-bed only. This is a separate evidence workflow, not a required check.
+# No fail-open constructs.
 
 on:
   push:

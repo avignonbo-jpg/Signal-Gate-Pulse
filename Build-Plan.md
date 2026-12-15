@@ -771,6 +771,29 @@ Added after the programme documents (`SIGNALGATE-PULSE-DEVELOPMENT-PROGRAMME`, B
 
 Each is a product or documentation decision for the owner; none blocks the SG phases.
 
+### Task C follow-ups (owner decisions, 2026-12-15)
+
+#### AP-10.15 Production certificate SHA-256 validation (separate change)
+
+- **Goal:** Prove that the release APK is signed by the intended certificate, not only by a certificate whose DN is not `CN=Android Debug`.
+- **Evidence:** `pulse-ci.yml` `build-release` only rejects a signer DN containing `CN=Android Debug`; `scripts/prepare-release-signing.sh` states that a certificate-digest check is not implemented. Task B assessment §8 and the Task C Stage 1 inspection record the same gap. The owner approved this check on 2026-12-15 as a separate change, not in Task C.
+- **Exact tasks:** Add a non-secret repository variable, provisionally `RELEASE_CERT_SHA256`, holding the expected release signer certificate SHA-256 digest. Normalise the variable and `apksigner verify --print-certs` output: remove whitespace, use lowercase hexadecimal, and require exactly 64 hex characters. Fail closed when the variable is absent or malformed, when the APK has no signer, or when the signer digest differs. Do not add a fallback or a skip path. Keep the existing debug-key rejection and keep the signed APK out of artifacts.
+- **Rotation and review:** Certificate rotation updates the variable and the workflow in a reviewed pull request by the owner. Record the old and new fingerprints and the reason in `PROJECT_LEDGER.md`. Changing the variable requires owner approval; the variable is non-secret, and the check covers certificate identity only.
+- **Files:** `.github/workflows/pulse-ci.yml` and any other release-producing workflow; a small shared verifier script and its shell test if the check is shared. **Tests first:** digest-format normalisation, matching signer, mismatched signer, missing signer, missing variable, and malformed variable. **Size:** S–M. **Source:** Task B §8; Task C Stage 1 inspection and review; owner decision 2026-12-15.
+
+#### AP-10.16 R8 release cold-start verification (deferred)
+
+- **Goal:** Prove that the minified release APK loads the native SQLCipher library and starts the app at runtime, not only that the mapping keeps the expected classes.
+- **Evidence:** Task B §8 marks release R8 runtime behaviour NOT VERIFIED. The existing instrumented workflows test the debug variant only. Owner decision 2026-12-15: defer this work unless R8 runtime behaviour becomes a release blocker.
+- **If it becomes a release blocker:** run the release APK in a separate downstream job after the release build, on a pinned emulator action SHA. Do not upload the release APK. Record the release-signing secrets exposed to that job and keep the verification job separate from the signing decision. Run a narrow smoke test, scrub logs, and forbid artifacts that could contain signing material. Do not use `continue-on-error`, `|| true` or `set +e`.
+- **Files:** release workflow and a smoke script if approved. **Size:** M. **Source:** Task B §8; Task C Stage 1 review; owner decision 2026-12-15.
+
+#### AP-10.17 Process-termination persistence test (deferred to a test-code task)
+
+- **Goal:** Prove that a committed encrypted write survives process termination and a cold reopen.
+- **Evidence:** no test kills the app process; Task B §7 marks this NOT VERIFIED. `SecurityUtils.kt:175` persists the wrapped passphrase with asynchronous `apply()`, which is a pre-existing risk. Owner decision 2026-12-15: defer this to a separate test-code task.
+- **Exact tasks:** first define the lifecycle semantics: force-stop versus process kill, fresh install versus existing database, SQLCipher key persistence, the expected state after restart, the emulator/API matrix, and cleanup/repeatability. Then add an isolated instrumented test that writes data, terminates the process, reopens the database and checks the data. Do not change the 166-test JVM expected count to make a gate pass; adding an instrumented test must keep `scripts/check-test-integrity.sh` intact. **Size:** M. **Source:** Task B §7 and §10 row 13; Task C Stage 1 review; owner decision 2026-12-15.
+
 ### Programme items deliberately not adopted
 
 - Version identity files, data export/delete, the EX-06 log line, `PRE-PLAY-CHECKLIST.md` and the Gradle tripwire come from a snapshot (`1b38a22`) whose files are absent here (`android/version.properties`, `PRE-PLAY-CHECKLIST.md` do not exist). Bringing them in is a separate owner decision.
