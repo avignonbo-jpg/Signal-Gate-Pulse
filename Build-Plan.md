@@ -44,6 +44,7 @@ Every step below is intended to be one independently mergeable change or one ind
 - **Definition of Done:** A reviewer can reproduce the scope and identity without opening a root document, and every later result names its exact commit and evidence class.
 - **Estimated size:** S.
 - **Source of fact:** S1-003, S1-006–S1-008, S16 NV-008, S16 NV-012. **AC citations:** AC-BLD-013, AC-QG-008.
+- **Status 2026-12-16:** baseline manifest, scope check, shell test and Governance Tests step committed as `c38923f` and pushed. Local checks pass (24/24 evidence-scope assertions); Governance Tests run `49691981163` step 7 `Evidence scope and baseline identity` succeeded; Pulse Consumer CI run `49691981239` test-results artifact `16951571137` has 41 XML files and 166 tests (0 failures, 0 errors, 0 skipped). **Still open:** owner confirmation that SG-0.1 is closed.
 
 ### SG-0.2 Investigate the resolved dependency graph before changing dependencies
 
