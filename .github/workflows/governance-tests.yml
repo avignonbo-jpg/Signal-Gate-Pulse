@@ -39,5 +39,7 @@ jobs:
         run: bash scripts/check-action-pins.sh
       - name: Contract consistency
         run: bash scripts/check-contract.sh --plan Build-Plan.md
+      - name: Evidence scope and baseline identity
+        run: bash scripts/check-evidence-scope.sh
       - name: Governance shell tests
         run: bash scripts/tests/run-all.sh
