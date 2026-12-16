@@ -44,7 +44,7 @@ Every step below is intended to be one independently mergeable change or one ind
 - **Definition of Done:** A reviewer can reproduce the scope and identity without opening a root document, and every later result names its exact commit and evidence class.
 - **Estimated size:** S.
 - **Source of fact:** S1-003, S1-006–S1-008, S16 NV-008, S16 NV-012. **AC citations:** AC-BLD-013, AC-QG-008.
-- **Status 2026-12-16:** baseline manifest, scope check, shell test and Governance Tests step committed as `c38923f` and pushed. Local checks pass (24/24 evidence-scope assertions); Governance Tests run `49691981163` step 7 `Evidence scope and baseline identity` succeeded; Pulse Consumer CI run `49691981239` test-results artifact `16951571137` has 41 XML files and 166 tests (0 failures, 0 errors, 0 skipped). **Still open:** owner confirmation that SG-0.1 is closed.
+- **Status 2026-12-16:** baseline manifest, scope check, shell test and Governance Tests step committed as `c38923f` and pushed. Local checks pass (24/24 evidence-scope assertions); Governance Tests run `49691981163` step 7 `Evidence scope and baseline identity` succeeded; Pulse Consumer CI run `49691981239` test-results artifact `16951571137` has 41 XML files and 166 tests (0 failures, 0 errors, 0 skipped). Records follow-up commit `a0b0749` also passed all 7 Actions runs: Governance Tests `49693302022`; Pulse Consumer CI `49693302021` test-results artifact `16952746029` has 41 XML files and 166 tests (0 failures, 0 errors, 0 skipped). **CLOSED 2026-12-16:** owner confirmed SG-0.1 closure.
 
 ### SG-0.2 Investigate the resolved dependency graph before changing dependencies
 
@@ -62,6 +62,7 @@ Every step below is intended to be one independently mergeable change or one ind
 - **Definition of Done:** Four configuration reports are reproducible, archived, and reviewed; the plan records declared versus resolved coordinates separately.
 - **Estimated size:** M.
 - **Source of fact:** DEP-001–DEP-047, DEP-R-001–DEP-R-005, S16 NV-001. **AC citations:** AC-BLD-001, AC-BLD-002, AC-BLD-003, AC-BLD-013, AC-BLD-014.
+- **Status 2026-12-16:** NOT STARTED. SG-0.1 is closed by owner confirmation. The remaining precondition is a working Gradle 8.9 execution environment. Before any dependency or `android/app/build.gradle` edit, capture and retain the four configuration reports (`pulseDebugCompileClasspath`, `pulseDebugRuntimeClasspath`, `testPulseDebugUnitTestCompileClasspath`, `pulseDebugAndroidTestCompileClasspath`) for the pinned commit, add the report-presence test first, and record declared versus resolved coordinates separately.
 
 ### SG-0.3 Investigate merged manifests and release variant behavior
 
@@ -946,6 +947,18 @@ Found while preparing the test bed. Each item is a check or decision, not work t
 | R-4 repository protection | FAIL: no rulesets, no branch protection, no required checks, 34 branches unprotected; stays open until the owner sets branch protection | Open, not blocking SG-0.1 per owner direction 2026-12-15 |
 | R-5 screening-failure policy merge | Clause approved, not merged into contract | No for SG-0.1; yes before SG-5.3 is automated |
 | R-6 owner decisions | See table below | Only decision needed by automation now: R-4 policy; others before their named steps |
+
+### Gate status after SG-0.1 closure (2026-12-16)
+
+| Gate | Status on 2026-12-16 | Blocking SG-0.2? |
+|---|---|---|
+| SG-0.1 baseline evidence manifest | **CLOSED:** owner confirmed closure on 2026-12-16; evidence files committed as `c38923f`, records commit `a0b0749`, both pushed, all 7 Actions runs on each succeeded | No |
+| R-1 proposed AC mapping | **OPEN:** mapping in use; owner review, spot corrections or a missing-rule contract amendment stay open | No; SG-0.2 uses the proposed citations unless the owner corrects them |
+| R-2 authoritative contract | **CLOSED:** the 101-rule `Architecture-Contract.md` is authoritative | No |
+| R-3 baseline CI run | **PASS evidence recorded** for `2a5bc3d`; no separate closure claimed | No |
+| R-4 repository protection | **FAIL and OPEN:** no rulesets, no branch protection, no required checks, 34 branches unprotected; stays open until the owner sets branch protection | No |
+| R-5 screening-failure policy merge | **OPEN:** clause approved, not merged into the contract; must close before SG-5.3 automation | No |
+| R-6 owner decisions | **OPEN:** D-1 to D-13 await owner choice; they apply before their named steps (see table below) | No |
 
 ## Open owner decisions (options, ups and downs, recommendation)
 
