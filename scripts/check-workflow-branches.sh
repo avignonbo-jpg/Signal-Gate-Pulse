@@ -2,10 +2,11 @@
 ##############################################################################
 # SignalGate Pulse — workflow trigger check ("nothing runs on the live branch")
 #
-# Policy: the test-bed branch is where every workflow runs. Nothing in .github/workflows
-# may fire for the live branch (consumer-v1) until live-branch automation is enabled on
-# purpose. A workflow can reach the live branch in more ways than naming it:
-#   - a branches list that names it
+# Policy: the test-bed branch is where every workflow runs. By owner decision D-7
+# (2026-12-17), read-only checks may also run on pull_request events that target the
+# live branch (consumer-v1), but only for the allowlisted workflow files below. A
+# workflow can reach the live branch in more ways than naming it:
+#   - a branches list that names it (allowed only for pull_request on the allowlist)
 #   - a push / pull_request trigger with NO branches filter (it then runs for every branch)
 #   - schedule: and workflow_run: triggers (they run against the repository default branch)
 #   - a checkout step that pins "ref: consumer-v1" (the code under test would not be the
@@ -32,6 +33,13 @@ done
 python3 - "$TESTBED" "$RELEASE" "$DIR" <<'PY'
 import re, sys, glob, os
 testbed, release, d = sys.argv[1:4]
+# Read-only workflows allowed to run on pull_request events into the live branch.
+PR_READONLY_ALLOWLIST = {
+    'governance-tests.yml',
+    'secret-scan.yml',
+    'dependency-scan.yml',
+    'pulse-ci.yml',
+}
 errors = []
 def uncomment(s): return re.sub(r'\s+#.*$', '', s).strip()
 def indent(s): return len(s) - len(s.lstrip(' '))
@@ -79,11 +87,13 @@ for path in sorted(glob.glob(os.path.join(d, '*.yml')) + glob.glob(os.path.join(
         if vals is None:
             errors.append(f'{name}:{lineno}: "{key}:" has no branches filter, so it runs for every branch including {release}')
         else:
-            if release in vals: errors.append(f'{name}:{lineno}: "{key}:" lists {release}; nothing may run on it')
+            live_ok = key == 'pull_request' and name in PR_READONLY_ALLOWLIST
+            if release in vals and not live_ok:
+                errors.append(f'{name}:{lineno}: "{key}:" lists {release}; only allowlisted read-only workflows may run on pull_request into {release}')
             if testbed not in vals: errors.append(f'{name}:{lineno}: "{key}:" does not list the test-bed branch {testbed}')
 if errors:
     print('FAIL:')
     for e in errors: print('  ' + e)
     sys.exit(1)
-print(f'OK: no workflow can run on {release}; every push/pull_request list includes {testbed}')
+print(f'OK: only allowlisted read-only pull_request checks can run on {release}; every push/pull_request list includes {testbed}')
 PY

@@ -11,7 +11,13 @@ echo "[triggers] the real workflows"
 bash "$CHK" >"$TMP/o" 2>&1; assert_rc $? 0 "real workflows pass"
 n="$(grep -l "push:\|pull_request:" "$REPO_ROOT"/.github/workflows/*.yml | wc -l)"
 [ "$n" -ge 7 ] && pass "real repo has $n push/pull_request workflows under the rule" || fail "expected at least 7 push/pull_request workflows, found $n"
-if grep -rn "consumer-v1" "$REPO_ROOT"/.github/workflows/*.yml | grep -E "^\S+:[0-9]+:\s*(-\s*)?(branches:.*)?consumer-v1\s*\]?\s*$" >/dev/null; then fail "a workflow still lists consumer-v1 as a branch"; else pass "no workflow lists consumer-v1 as a branch"; fi
+for f in "$REPO_ROOT"/.github/workflows/*.yml; do
+  b="$(basename "$f")"
+  if grep -qE 'branches:.*consumer-v1' "$f"; then
+    case "$b" in governance-tests.yml|secret-scan.yml|dependency-scan.yml|pulse-ci.yml) ;; *) fail "$b lists consumer-v1 on a branch trigger but is not allowlisted" ;; esac
+  fi
+done
+pass "only the four allowlisted workflows list consumer-v1 on a branch trigger"
 
 echo "[triggers] fixtures that must pass"
 mkfix ok1 a.yml <<YML
@@ -100,6 +106,32 @@ on:
     branches: [ consumer-v1 ]
 YML
 run bad9; assert_rc $? 1 "pull_request_target on consumer-v1 fails"
+mkfix ok4 pulse-ci.yml <<YML
+on:
+  push:
+    branches: [ $TB ]
+  pull_request:
+    branches: [ $TB, consumer-v1 ]
+YML
+run ok4; assert_rc $? 0 "allowlisted workflow may run read-only pull_request checks on consumer-v1"
+mkfix bad10 other-workflow.yml <<YML
+on:
+  pull_request:
+    branches: [ $TB, consumer-v1 ]
+YML
+run bad10; assert_rc $? 1 "non-allowlisted workflow listing consumer-v1 on pull_request fails"
+mkfix bad11 pulse-ci.yml <<YML
+on:
+  push:
+    branches: [ $TB, consumer-v1 ]
+YML
+run bad11; assert_rc $? 1 "allowlisted workflow listing consumer-v1 on push fails"
+mkfix bad12 pulse-ci.yml <<YML
+on:
+  pull_request_target:
+    branches: [ $TB, consumer-v1 ]
+YML
+run bad12; assert_rc $? 1 "allowlisted workflow listing consumer-v1 on pull_request_target fails"
 
 echo "[triggers] usage errors"
 bash "$CHK" --dir "$TMP/none" >/dev/null 2>&1; assert_rc $? 2 "missing directory exits 2"
