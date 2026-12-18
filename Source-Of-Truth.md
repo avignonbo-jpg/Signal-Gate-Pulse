@@ -1866,3 +1866,4 @@ build process that calls it), one per `PROJECT_LEDGER.md` entry. Never edit or r
 | 2026-12-17 | Actions runs for 1958605 all PASS; seven workflow runs recorded | 1958605 | Build-Plan.md; PROJECT_LEDGER.md; Source-Of-Truth.md |
 | 2026-12-17 | Applied D-7 policy on consumer-v1 and protected dnc-mirror-pulse | d294e24 | .github/workflows/governance-tests.yml; .github/workflows/secret-scan.yml; .github/workflows/dependency-scan.yml; .github/workflows/pulse-ci.yml; scripts/check-workflow-branches.sh; scripts/tests/test_workflow_branches.sh; Build-Plan.md; PROJECT_LEDGER.md; Source-Of-Truth.md |
 | 2026-12-17 | Actions runs for caf51db all PASS; eleven workflow runs recorded | caf51db | Build-Plan.md; PROJECT_LEDGER.md; Source-Of-Truth.md |
+| 2026-12-18 | Actions runs for 03fe3f4 all PASS; 50072744150 PASS; FTC mirror sync passes under ruleset 29811103 | 03fe3f4 | Build-Plan.md; PROJECT_LEDGER.md; Source-Of-Truth.md |
