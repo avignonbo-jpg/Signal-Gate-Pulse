@@ -201,7 +201,7 @@ jobs:
           names = [
               "pulseDebugCompileClasspath",
               "pulseDebugRuntimeClasspath",
-              "testPulseDebugUnitTestCompileClasspath",
+              "pulseDebugUnitTestCompileClasspath",
               "pulseDebugAndroidTestCompileClasspath",
           ]
           out = []
