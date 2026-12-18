@@ -1,0 +1,232 @@
+name: Dependency Reports (SG-0.2)
+
+# SG-0.2 resolved dependency graph capture.
+# Non-blocking: this workflow is not a required check on the ruleset and never
+# commits to the branch. It uploads reports as an artifact keyed by commit SHA.
+# Runs only on the test bed (push) and on manual dispatch, with read-only
+# repository contents.
+
+on:
+  push:
+    branches: [ test/sqlcipher-4.6.1-candidate ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-reports:
+    name: Dependency reports — resolved graph capture
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Capture dependency reports
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="dependency-reports-${GITHUB_SHA}"
+          rm -rf "$OUT"
+          mkdir -p "$OUT/attempts" "$OUT/.work"
+          LOG="$OUT/attempts.log"
+          : > "$LOG"
+          chmod +x android/gradlew
+          echo "commit=${GITHUB_SHA}" > "$OUT/run-identity.txt"
+          echo "run-id=${GITHUB_RUN_ID}" >> "$OUT/run-identity.txt"
+          echo "attempt=${GITHUB_RUN_ATTEMPT}" >> "$OUT/run-identity.txt"
+          echo "event=${GITHUB_EVENT_NAME}" >> "$OUT/run-identity.txt"
+
+          ( cd android && ./gradlew --version --no-daemon ) > "$OUT/gradle-version.txt" 2>&1
+
+          # Retry only on HTTP 429. Each attempt is logged. Fails closed after 3.
+          run_gradle() {
+            local label="$1"; shift
+            local attempt rc=0 body
+            for attempt in 1 2 3; do
+              body="$OUT/attempts/${label}-attempt-${attempt}.txt"
+              echo "${label} attempt ${attempt} started" >> "$LOG"
+              if ( cd android && ./gradlew "$@" --no-daemon ) > "$body" 2>&1; then
+                echo "${label} attempt ${attempt} OK" >> "$LOG"
+                cp "$body" "$OUT/.work/${label}.out"
+                return 0
+              else
+                rc=$?
+              fi
+              echo "${label} attempt ${attempt} failed with exit ${rc}" >> "$LOG"
+              if grep -qE 'HTTP 429|status code 429|Too Many Requests' "$body"; then
+                echo "${label} attempt ${attempt} saw HTTP 429" >> "$LOG"
+                if [ "$attempt" -lt 3 ]; then
+                  sleep $((attempt * 30))
+                  continue
+                fi
+                echo "${label} failed after 3 attempts (HTTP 429)" >> "$LOG"
+                return "$rc"
+              fi
+              echo "${label} attempt ${attempt} failed without HTTP 429; no retry" >> "$LOG"
+              return "$rc"
+            done
+            echo "${label} failed after 3 attempts" >> "$LOG"
+            return 1
+          }
+
+          write_header() { # write_header <configuration> <dest>
+            local cfg="$1" dest="$2"
+            {
+              echo "# sg-0.2 dependency report"
+              echo "# configuration: ${cfg}"
+              echo "# commit: ${GITHUB_SHA}"
+              echo "# run-id: ${GITHUB_RUN_ID}"
+              echo "# attempt: ${GITHUB_RUN_ATTEMPT}"
+              echo "# --- gradle --version ---"
+              cat "$OUT/gradle-version.txt"
+              echo "# --- end gradle --version ---"
+            } > "$dest"
+          }
+
+          for cfg in \
+            pulseDebugCompileClasspath \
+            pulseDebugRuntimeClasspath \
+            testPulseDebugUnitTestCompileClasspath \
+            pulseDebugAndroidTestCompileClasspath; do
+            run_gradle "dependencies-${cfg}" :app:dependencies --configuration "$cfg"
+            write_header "$cfg" "$OUT/${cfg}.txt"
+            cat "$OUT/.work/dependencies-${cfg}.out" >> "$OUT/${cfg}.txt"
+          done
+
+          run_gradle "buildEnvironment" :app:buildEnvironment
+          {
+            echo "# sg-0.2 supporting capture: :app:buildEnvironment"
+            echo "# commit: ${GITHUB_SHA}"
+            echo "# run-id: ${GITHUB_RUN_ID}"
+            echo "# attempt: ${GITHUB_RUN_ATTEMPT}"
+          } > "$OUT/buildEnvironment.txt"
+          cat "$OUT/.work/buildEnvironment.out" >> "$OUT/buildEnvironment.txt"
+
+          for spec in \
+            "sqlcipher-android:pulseDebugRuntimeClasspath" \
+            "androidx.sqlite:pulseDebugRuntimeClasspath" \
+            "androidx.room:pulseDebugRuntimeClasspath" \
+            "kotlin-stdlib:pulseDebugRuntimeClasspath" \
+            "io.insert-koin:pulseDebugRuntimeClasspath" \
+            "androidx.work:pulseDebugRuntimeClasspath" \
+            "androidx.compose:pulseDebugRuntimeClasspath" \
+            "junit:testPulseDebugUnitTestCompileClasspath"; do
+            dep="${spec%%:*}"
+            cfg="${spec##*:}"
+            safe="${dep//[^A-Za-z0-9_.-]/_}"
+            label="insight-${safe}"
+            run_gradle "$label" :app:dependencyInsight --dependency "$dep" --configuration "$cfg"
+            {
+              echo "# sg-0.2 supporting capture: dependencyInsight ${dep} (${cfg})"
+              echo "# commit: ${GITHUB_SHA}"
+              echo "# run-id: ${GITHUB_RUN_ID}"
+              echo "# attempt: ${GITHUB_RUN_ATTEMPT}"
+            } > "$OUT/dependencyInsight-${safe}.txt"
+            cat "$OUT/.work/${label}.out" >> "$OUT/dependencyInsight-${safe}.txt"
+          done
+
+          python3 - "$OUT" <<'PY'
+          import sys
+          from pathlib import Path
+          d = Path(sys.argv[1])
+          names = [
+              "pulseDebugCompileClasspath",
+              "pulseDebugRuntimeClasspath",
+              "testPulseDebugUnitTestCompileClasspath",
+              "pulseDebugAndroidTestCompileClasspath",
+          ]
+          out = []
+          for name in names:
+              text = (d / (name + ".txt")).read_text(encoding="utf-8", errors="replace")
+              for i, line in enumerate(text.splitlines(), 1):
+                  if "->" in line:
+                      out.append(f"{name}.txt:{i}: {line.strip()}")
+          (d / "substitutions.txt").write_text(
+              "\n".join(out) + ("\n" if out else ""), encoding="utf-8"
+          )
+          PY
+
+          python3 - "$OUT" <<'PY'
+          import subprocess
+          import sys
+          from pathlib import Path
+          out = Path(sys.argv[1]) / "local-inputs.txt"
+          lines = ["# SG-0.2 local inputs", ""]
+          lines.append("## declared fileTree in android/app/build.gradle")
+          build = Path("android/app/build.gradle").read_text(encoding="utf-8").splitlines()
+          hits = [
+              f"android/app/build.gradle:{i}: {line.strip()}"
+              for i, line in enumerate(build, 1)
+              if "fileTree" in line
+          ]
+          lines.extend(hits or ["(none)"])
+          lines += ["", "## listing android/app/libs"]
+          libs = Path("android/app/libs")
+          if libs.is_dir():
+              entries = sorted(str(p) for p in libs.rglob("*"))
+              lines.extend(entries or ["(empty directory)"])
+          else:
+              lines.append("android/app/libs: absent")
+          lines += ["", "## tracked *.jar files"]
+          tracked = subprocess.run(
+              ["git", "ls-files", "*.jar"], check=True, capture_output=True, text=True
+          ).stdout.splitlines()
+          lines.extend(tracked or ["(none)"])
+          out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          PY
+
+          python3 - "$OUT" <<'PY'
+          import sys
+          from pathlib import Path
+          out = Path(sys.argv[1]) / "repositories.txt"
+          lines = ["# SG-0.2 repositories found in Gradle files", ""]
+          found = False
+          for rel in [
+              "android/settings.gradle",
+              "android/build.gradle",
+              "android/app/build.gradle",
+          ]:
+              p = Path(rel)
+              if not p.is_file():
+                  continue
+              src = p.read_text(encoding="utf-8").splitlines()
+              in_block = False
+              depth = 0
+              for i, line in enumerate(src, 1):
+                  if not in_block:
+                      if "repositories" in line and "{" in line:
+                          in_block = True
+                          depth = line.count("{") - line.count("}")
+                          found = True
+                          lines.append(f"{rel}:{i}: {line.strip()}")
+                      continue
+                  lines.append(f"{rel}:{i}: {line.strip()}")
+                  depth += line.count("{") - line.count("}")
+                  if depth <= 0:
+                      in_block = False
+          if not found:
+              lines.append("(no repositories blocks found)")
+          out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          PY
+
+          rm -rf "$OUT/.work"
+          bash scripts/check-dependency-reports.sh "$OUT"
+
+      - name: Upload dependency reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dependency-reports-${{ github.sha }}
+          path: dependency-reports-${{ github.sha }}/
+          if-no-files-found: warn
+          retention-days: 90
