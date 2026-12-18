@@ -1,0 +1,26 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.9/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Task :app:dependencyInsight
+net.zetetic:sqlcipher-android:4.6.1
+  Variant releaseVariantReleaseRuntimePublication:
+    | Attribute Name                                         | Provided     | Requested    |
+    |--------------------------------------------------------|--------------|--------------|
+    | org.gradle.dependency.bundling                         | external     |              |
+    | org.gradle.libraryelements                             | aar          |              |
+    | org.gradle.status                                      | release      |              |
+    | org.gradle.category                                    | library      | library      |
+    | org.gradle.usage                                       | java-runtime | java-runtime |
+    | com.android.build.api.attributes.AgpVersionAttr        |              | 8.7.0        |
+    | com.android.build.api.attributes.BuildTypeAttr         |              | debug        |
+    | com.android.build.api.attributes.ProductFlavor:version |              | pulse        |
+    | org.gradle.jvm.environment                             |              | android      |
+    | org.jetbrains.kotlin.platform.type                     |              | androidJvm   |
+
+net.zetetic:sqlcipher-android:4.6.1
+\--- pulseDebugRuntimeClasspath
+
+A web-based, searchable dependency report is available by adding the --scan option.
+
+BUILD SUCCESSFUL in 9s
+1 actionable task: 1 executed

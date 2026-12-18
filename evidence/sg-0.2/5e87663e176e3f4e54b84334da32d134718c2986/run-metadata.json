@@ -1,0 +1,239 @@
+{
+  "schema": "sg-0.2-run-metadata/v1",
+  "agentAuthored": true,
+  "authoredBy": "Freebuff coding agent (Buffy)",
+  "notice": "AGENT-AUTHORED FILE. This run-metadata.json was written by the AI agent after downloading the artifact. It was not produced by the workflow and is not part of artifact 17236747851. All other 34 files in this directory are unmodified copies of artifact 17236747851.",
+  "step": "SG-0.2",
+  "gate": "G3",
+  "recordedDate": "2026-12-18",
+  "repository": "https://github.com/avignonbo-jpg/Signal-Gate-Pulse",
+  "branch": "test/sqlcipher-4.6.1-candidate",
+  "commit": "5e87663e176e3f4e54b84334da32d134718c2986",
+  "evidenceClass": "(c) Actions artifact: CI-captured resolved dependency reports and supporting capture, archived unmodified for this commit",
+  "source": {
+    "workflowName": "Dependency Reports (SG-0.2)",
+    "workflowPath": ".github/workflows/dependency-reports.yml",
+    "event": "workflow_dispatch",
+    "runId": 50320512922,
+    "runUrl": "https://github.com/avignonbo-jpg/Signal-Gate-Pulse/actions/runs/50320512922",
+    "jobId": 155221858692,
+    "jobName": "Dependency reports — resolved graph capture",
+    "gitHubRunAttempt": 1,
+    "sg02GateAttempt": 3,
+    "gateAttemptNote": "SG-0.2 gate attempts are counted separately from GitHub run_attempt. Attempt 1: push run 50314389189 FAIL (unknown configuration name). Attempt 2: dispatch run 50319553805 FAIL (old configuration name in substitution list). Attempt 3: dispatch run 50320512922 PASS. Each separate GitHub run has run_attempt 1.",
+    "artifact": {
+      "id": 17236747851,
+      "name": "dependency-reports-5e87663e176e3f4e54b84334da32d134718c2986",
+      "sizeInBytes": 485084,
+      "createdAt": "2026-12-18T14:58:55Z",
+      "expiresAt": "2027-03-18T14:55:09Z",
+      "zipSha256": "70a027b62b98cf10cf8bd949bf12cb3622324c9b9f8b58b16f77ae7593874414",
+      "gitHubApiDigest": "sha256:70a027b62b98cf10cf8bd949bf12cb3622324c9b9f8b58b16f77ae7593874414",
+      "downloadUrl": "https://api.github.com/repos/avignonbo-jpg/Signal-Gate-Pulse/actions/artifacts/17236747851/zip"
+    }
+  },
+  "scope": {
+    "capturedConfigurationReports": [
+      "pulseDebugCompileClasspath",
+      "pulseDebugRuntimeClasspath",
+      "pulseDebugUnitTestCompileClasspath",
+      "pulseDebugAndroidTestCompileClasspath"
+    ],
+    "excludedRuntimeClasspathsByOwnerDecision2026_12_18": [
+      "pulseDebugUnitTestRuntimeClasspath",
+      "pulseDebugAndroidTestRuntimeClasspath"
+    ],
+    "exclusionNote": "Owner decision 2026-12-18: the unit-test and androidTest runtime classpath reports are excluded from SG-0.2. They are not in this artifact. The owner will open a separate recorded step if these reports are wanted."
+  },
+  "preCommitScan": {
+    "performedBy": "Freebuff coding agent (Buffy)",
+    "scannedFileCount": 34,
+    "checks": [
+      "token and secret patterns (GitHub tokens, cloud keys, private keys, bearer tokens, passwords, API keys)",
+      "environment variable and secret names (for example GITHUB_TOKEN, ACTIONS_RUNTIME_TOKEN)",
+      "usernames, owner names and email addresses",
+      "home directories, workspace paths, temp paths and Windows paths",
+      "URLs and IP addresses",
+      "absolute paths and keyword scan for secret, credential, token, password, auth"
+    ],
+    "result": "No secrets, tokens, credentials, usernames, emails or private/internal paths found.",
+    "observations": [
+      "Kernel string 'Linux 7.0.0-1024-azure amd64' appears in gradle-version.txt and report headers. This is the GitHub-hosted runner kernel string, not a username or internal host.",
+      "Path '/usr/lib/jvm/temurin-17-jdk-amd64' appears as Daemon JVM. This is the standard public runner JDK path.",
+      "The only URL host found is https://docs.gradle.org (Gradle documentation link)."
+    ]
+  },
+  "files": [
+    {
+      "path": "attempts.log",
+      "bytes": 1202,
+      "sha256": "a4150173b365775508269fbef44644f37dd6bff4699d291ed7e616bd4e1e67be"
+    },
+    {
+      "path": "attempts/buildEnvironment-attempt-1.txt",
+      "bytes": 842,
+      "sha256": "f29a3599b52d2297f762baf7a40a045b48906b2047857b4aa9523c579a3c3602"
+    },
+    {
+      "path": "attempts/dependencies-pulseDebugAndroidTestCompileClasspath-attempt-1.txt",
+      "bytes": 72871,
+      "sha256": "f5f8e86d2d04b885a9457e7dbb6cd442ddff598a341c60b39d5bbf90a6eddbe8"
+    },
+    {
+      "path": "attempts/dependencies-pulseDebugCompileClasspath-attempt-1.txt",
+      "bytes": 63517,
+      "sha256": "20eaab4d4f6109ca76d636999164e2c9d6ab7929694955b419262d12a79570bd"
+    },
+    {
+      "path": "attempts/dependencies-pulseDebugRuntimeClasspath-attempt-1.txt",
+      "bytes": 71138,
+      "sha256": "090d28f9b1276e1ca57eed06e0d755a27b7a84c8abdc53b656e2824ceea0c03d"
+    },
+    {
+      "path": "attempts/dependencies-pulseDebugUnitTestCompileClasspath-attempt-1.txt",
+      "bytes": 75445,
+      "sha256": "a988beab15b3c73d61bf0ef89365d5aeca8bf0b7440f6cc8f263f501b2e20bb7"
+    },
+    {
+      "path": "attempts/insight-androidx.compose-attempt-1.txt",
+      "bytes": 2938901,
+      "sha256": "5ee8cb159b24f34cc4fbab6ba648610f5c7ff9675f2b49641bb028dee1a5aae4"
+    },
+    {
+      "path": "attempts/insight-androidx.room-attempt-1.txt",
+      "bytes": 6831,
+      "sha256": "2c29ccd2e8c10ab91ddfb401d05878b9651d6d615c45934a0ae4cff9766cba46"
+    },
+    {
+      "path": "attempts/insight-androidx.sqlite-attempt-1.txt",
+      "bytes": 5815,
+      "sha256": "2c82bef8fea6218e3c9da5a6f18830527ccf0c74ec13e896621ab919740ef820"
+    },
+    {
+      "path": "attempts/insight-androidx.work-attempt-1.txt",
+      "bytes": 3635,
+      "sha256": "a2143203ec15e2bd2d4a4e50e3230b599a73d8e1fcc482da9068ab32e1a21f94"
+    },
+    {
+      "path": "attempts/insight-io.insert-koin-attempt-1.txt",
+      "bytes": 8785,
+      "sha256": "5758918fd6909757ee574fc6125aa1237d211839cee57cf53bfadc23c34efad2"
+    },
+    {
+      "path": "attempts/insight-junit-attempt-1.txt",
+      "bytes": 6696,
+      "sha256": "7c17373a11a6debbf23230f4b413157429fdc47afb7648be05402c76f2419a15"
+    },
+    {
+      "path": "attempts/insight-kotlin-stdlib-attempt-1.txt",
+      "bytes": 1094178,
+      "sha256": "5b2c36499a5bbd03e69a17f6abb40955ba615d50495c259efce99ad967a89089"
+    },
+    {
+      "path": "attempts/insight-sqlcipher-android-attempt-1.txt",
+      "bytes": 1721,
+      "sha256": "0d83913e80c9efe2cee4c13401219c0f919ade39c4948b1700c4bd65a36a4625"
+    },
+    {
+      "path": "buildEnvironment.txt",
+      "bytes": 979,
+      "sha256": "a60f3083cc650feb04180736d63af16faec934d8ae74e03bac503b7ae9e54da3"
+    },
+    {
+      "path": "dependencyInsight-androidx.compose.txt",
+      "bytes": 2939080,
+      "sha256": "6e9713506d48630a6d07532e8e33a81d14ce9925fd0fde3989e1a54ade6fbdf7"
+    },
+    {
+      "path": "dependencyInsight-androidx.room.txt",
+      "bytes": 7007,
+      "sha256": "014f29188a67dd15f9453c807e61c0e672baa6b7560994d93e601ec61d67a9e6"
+    },
+    {
+      "path": "dependencyInsight-androidx.sqlite.txt",
+      "bytes": 5993,
+      "sha256": "db1457c2f99b5fac52651e971b787de288f78cffdc06bd84a9a43aa7cbf0d32d"
+    },
+    {
+      "path": "dependencyInsight-androidx.work.txt",
+      "bytes": 3811,
+      "sha256": "515a280a34b6445a227d031894df1f8934adc98b6b6326297c0093b80e725869"
+    },
+    {
+      "path": "dependencyInsight-io.insert-koin.txt",
+      "bytes": 8962,
+      "sha256": "0f56b3ae2d99b33ca28dc502030215c69756cfc4b67a3b4ab547f8297cdd11ce"
+    },
+    {
+      "path": "dependencyInsight-junit.txt",
+      "bytes": 6872,
+      "sha256": "000e2444cca5f74f71f1f9356ed2b6c41d7c59b83d288b4d2aa8875f62edb59e"
+    },
+    {
+      "path": "dependencyInsight-kotlin-stdlib.txt",
+      "bytes": 1094354,
+      "sha256": "07d20797be45335f226d54bd3112293c406fa2e0c241d39a7870c0d9e53c4a62"
+    },
+    {
+      "path": "dependencyInsight-sqlcipher-android.txt",
+      "bytes": 1901,
+      "sha256": "ce730bc57538b81fc89811bcd64caee6fadcc34c9de2f46a708cb7886ad71b53"
+    },
+    {
+      "path": "discovery/pulse-debug-configurations.txt",
+      "bytes": 2492,
+      "sha256": "fb1b8ac4588ee3b4f02979798c11f2dae1e69b97b1cff2620889b80ce7482ec6"
+    },
+    {
+      "path": "discovery/resolvable-configurations.txt",
+      "bytes": 65144,
+      "sha256": "1d74cddf4fda853d4630c1847bcd64e817a52bb303b6055788c5e8eb3c4486f3"
+    },
+    {
+      "path": "gradle-version.txt",
+      "bytes": 542,
+      "sha256": "0d11e868e456213cb47e52a0012e6a56ce47394607cc795ed8881f31f175c234"
+    },
+    {
+      "path": "local-inputs.txt",
+      "bytes": 279,
+      "sha256": "01cee5b4cf88fa12b22d281f05dab68fd8f6b5039aa4efc92f1d53ffffa54662"
+    },
+    {
+      "path": "pulseDebugAndroidTestCompileClasspath.txt",
+      "bytes": 73639,
+      "sha256": "7ec7b909ab3e63a3f5b759193d3405e5fd2cbb05dffd8836fd160816607dad46"
+    },
+    {
+      "path": "pulseDebugCompileClasspath.txt",
+      "bytes": 64274,
+      "sha256": "46287cf2685e06c54e4990840cc059c5bff5580d097182c2262fc41b4ba4c861"
+    },
+    {
+      "path": "pulseDebugRuntimeClasspath.txt",
+      "bytes": 71895,
+      "sha256": "784d7c83729fe3e7a43c4cd26943c7487b1d61a0d15018b526770867e5d24559"
+    },
+    {
+      "path": "pulseDebugUnitTestCompileClasspath.txt",
+      "bytes": 76210,
+      "sha256": "2cde1da5482da3a389960d00dbdac57c6c4770e5df42a2a666096594d96dc5a6"
+    },
+    {
+      "path": "repositories.txt",
+      "bytes": 327,
+      "sha256": "65e61b4bf32a505845683cff083987106629795e672e9c51577389dd7d599bdd"
+    },
+    {
+      "path": "run-identity.txt",
+      "bytes": 101,
+      "sha256": "47b8c9f02583a1c1a53043e392a41947dcdee5c6989f81012a7ac557417b837b"
+    },
+    {
+      "path": "substitutions.txt",
+      "bytes": 164847,
+      "sha256": "f2fd74b78d44d64cc638e1d93472134197221021065926a912f350eb7e57ad92"
+    }
+  ],
+  "filesNote": "34 artifact files, listed with their SHA-256 and byte size. The files are unmodified copies of the artifact; do not edit them. This run-metadata.json is the only added file and is agent-authored."
+}
