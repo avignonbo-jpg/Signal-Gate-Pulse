@@ -7,7 +7,7 @@
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 CHK="$REPO_ROOT/scripts/check-dependency-reports.sh"
 SHA="946b6a124a46b71b50d9e7564bfd362c7ad3034e"
-CONFIGS="pulseDebugCompileClasspath pulseDebugRuntimeClasspath testPulseDebugUnitTestCompileClasspath pulseDebugAndroidTestCompileClasspath"
+CONFIGS="pulseDebugCompileClasspath pulseDebugRuntimeClasspath pulseDebugUnitTestCompileClasspath pulseDebugAndroidTestCompileClasspath"
 run() { bash "$CHK" "$1" >"$TMP/o" 2>&1; }
 
 mkbase() { # mkbase <dir>

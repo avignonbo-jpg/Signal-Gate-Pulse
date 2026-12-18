@@ -5,7 +5,7 @@
 # Requires the four resolved-dependency reports for the current commit:
 #   pulseDebugCompileClasspath.txt
 #   pulseDebugRuntimeClasspath.txt
-#   testPulseDebugUnitTestCompileClasspath.txt
+#   pulseDebugUnitTestCompileClasspath.txt
 #   pulseDebugAndroidTestCompileClasspath.txt
 #
 # Each report must:
@@ -42,7 +42,7 @@ d = Path(sys.argv[1])
 configs = [
     "pulseDebugCompileClasspath",
     "pulseDebugRuntimeClasspath",
-    "testPulseDebugUnitTestCompileClasspath",
+    "pulseDebugUnitTestCompileClasspath",
     "pulseDebugAndroidTestCompileClasspath",
 ]
 sha_re = re.compile(r"^[0-9a-f]{40}$")

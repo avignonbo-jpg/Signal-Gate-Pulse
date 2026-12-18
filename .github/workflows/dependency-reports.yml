@@ -31,15 +31,74 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Capture dependency reports
+      - name: Discover resolvable configurations
         shell: bash
         run: |
           set -euo pipefail
           OUT="dependency-reports-${GITHUB_SHA}"
           rm -rf "$OUT"
-          mkdir -p "$OUT/attempts" "$OUT/.work"
+          mkdir -p "$OUT/attempts" "$OUT/discovery" "$OUT/.work"
           LOG="$OUT/attempts.log"
           : > "$LOG"
+          chmod +x android/gradlew
+
+          # Save the resolvable-configuration listing as evidence. Retry only on
+          # HTTP 429. Each attempt is logged. Fails closed after 3 attempts.
+          ok=0
+          rc=0
+          listing="$OUT/.work/resolvable-configurations.out"
+          for attempt in 1 2 3; do
+            echo "discovery attempt ${attempt} started" >> "$LOG"
+            if ( cd android && ./gradlew :app:resolvableConfigurations --no-daemon ) > "$listing" 2>&1; then
+              echo "discovery attempt ${attempt} OK" >> "$LOG"
+              ok=1
+              break
+            else
+              rc=$?
+            fi
+            echo "discovery attempt ${attempt} failed with exit ${rc}" >> "$LOG"
+            cp "$listing" "$OUT/attempts/discovery-attempt-${attempt}.txt"
+            if grep -qE 'HTTP 429|status code 429|Too Many Requests' "$listing"; then
+              echo "discovery attempt ${attempt} saw HTTP 429" >> "$LOG"
+              if [ "$attempt" -lt 3 ]; then
+                sleep $((attempt * 30))
+                continue
+              fi
+            fi
+            echo "discovery failed; no further retry" >> "$LOG"
+            exit "$rc"
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "discovery failed after 3 attempts" >> "$LOG"
+            exit 1
+          fi
+
+          {
+            echo "# sg-0.2 resolvable configurations"
+            echo "# commit: ${GITHUB_SHA}"
+            echo "# run-id: ${GITHUB_RUN_ID}"
+            echo "# attempt: ${GITHUB_RUN_ATTEMPT}"
+            echo "# command: ./gradlew :app:resolvableConfigurations --no-daemon"
+            cat "$listing"
+          } > "$OUT/discovery/resolvable-configurations.txt"
+
+          {
+            echo "# sg-0.2 Pulse debug resolvable configuration names"
+            echo "# commit: ${GITHUB_SHA}"
+            echo "# run-id: ${GITHUB_RUN_ID}"
+            echo "# attempt: ${GITHUB_RUN_ATTEMPT}"
+            grep -E '^Configuration .*(pulseDebug|PulseDebug)' "$listing"
+          } > "$OUT/discovery/pulse-debug-configurations.txt"
+          rm -f "$listing"
+
+      - name: Capture dependency reports
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="dependency-reports-${GITHUB_SHA}"
+          mkdir -p "$OUT/attempts" "$OUT/.work"
+          LOG="$OUT/attempts.log"
+          touch "$LOG"
           chmod +x android/gradlew
           echo "commit=${GITHUB_SHA}" > "$OUT/run-identity.txt"
           echo "run-id=${GITHUB_RUN_ID}" >> "$OUT/run-identity.txt"
@@ -96,7 +155,7 @@ jobs:
           for cfg in \
             pulseDebugCompileClasspath \
             pulseDebugRuntimeClasspath \
-            testPulseDebugUnitTestCompileClasspath \
+            pulseDebugUnitTestCompileClasspath \
             pulseDebugAndroidTestCompileClasspath; do
             run_gradle "dependencies-${cfg}" :app:dependencies --configuration "$cfg"
             write_header "$cfg" "$OUT/${cfg}.txt"
@@ -120,7 +179,7 @@ jobs:
             "io.insert-koin:pulseDebugRuntimeClasspath" \
             "androidx.work:pulseDebugRuntimeClasspath" \
             "androidx.compose:pulseDebugRuntimeClasspath" \
-            "junit:testPulseDebugUnitTestCompileClasspath"; do
+            "junit:pulseDebugUnitTestCompileClasspath"; do
             dep="${spec%%:*}"
             cfg="${spec##*:}"
             safe="${dep//[^A-Za-z0-9_.-]/_}"
