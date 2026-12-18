@@ -1872,3 +1872,4 @@ build process that calls it), one per `PROJECT_LEDGER.md` entry. Never edit or r
 | 2026-12-18 | Actions runs for 290d414: ten PASS, one FAIL (Pulse Consumer CI PR run 50266289116, Maven Central HTTP 429) | 290d414 | Build-Plan.md; PROJECT_LEDGER.md; Source-Of-Truth.md |
 | 2026-12-18 | Actions runs for 7ce138d all PASS; eleven workflow runs recorded; PR 26 required checks pass on 7ce138d | 7ce138d | Build-Plan.md; PROJECT_LEDGER.md; Source-Of-Truth.md |
 | 2026-12-18 | Actions runs for dc040a8 and c096718 all PASS; 22 workflow runs recorded; PR 26 checks pass on c096718 | dc040a8; c096718 | Build-Plan.md; PROJECT_LEDGER.md; Source-Of-Truth.md |
+| 2026-12-18 | Replace empty gradle-wrapper.jar with the official Gradle 8.9 wrapper JAR | this commit | android/gradle/wrapper/gradle-wrapper.jar; PROJECT_LEDGER.md; Source-Of-Truth.md |
