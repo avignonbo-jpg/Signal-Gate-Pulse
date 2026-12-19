@@ -39,6 +39,15 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-19 — SG-0.2 G4 candidate-baseline clarification pushed; Actions runs for 957581c recorded
+Who: Freebuff coding agent (Buffy); at the owner request
+What: Pushed the fifth local commit `957581c3a531f35398ff70c79a21558459bbdd02` without `--force` to `origin/test/sqlcipher-4.6.1-candidate`. Origin advanced from `4866027fa1f66811ee5d381218ff0e0d933e60b1` to `957581c3a531f35398ff70c79a21558459bbdd02`. The push triggered 12 Actions runs for head `957581c`: 8 push runs and 4 pull_request runs. All 12 completed with conclusion `success` on attempt 1; no run failed and no rerun was needed, so no Maven 429 rerun was made. Push runs: Compose Metrics CI 50446946089; Governance Tests 50446946092; Dependency and CVE Scan 50446946138; Dependency Reports (SG-0.2) 50446946141; SQLCipher 4.6.1 — 16 KB Page Runtime 50446946146; Pulse Consumer CI 50446946147; Pulse Instrumented Tests 50446946168; Secret Scan 50446946208. Pull request runs: Dependency and CVE Scan 50446951224; Pulse Consumer CI 50446951225; Governance Tests 50446951227; Secret Scan 50446951282. This records commit is local only and was not pushed; it triggers Actions runs which will not be individually logged.
+Files touched: PROJECT_LEDGER.md
+Scope: Record-keeping only. No Android source, manifest, schema, dependency declaration, workflow, archived artifact file, signing configuration, or `android/app/build.gradle` change; the Dependency Reports workflow is unchanged.
+Validation status: `scripts/check-ledger-updated.sh` append-only OK; `scripts/check-contract.sh --plan Build-Plan.md` OK; `git diff --check` clean.
+Status: G4 remains evidence captured, awaiting owner confirmation. NV-001 remains OPEN until the owner confirms G4. SG-0.3 must not start. The records commit is not pushed pending owner instruction.
+Signature: Freebuff coding agent (Buffy); at the owner request — 2026-12-19
+
 2026-12-19 — SG-0.2 G4 candidate-baseline clarification: only dependency change is sqlcipher-android 4.6.1
 Who: Freebuff coding agent (Buffy); at the owner request
 What: Added an explicit statement in `evidence/sg-0.2/5e87663e176e3f4e54b84334da32d134718c2986/declared-resolved-comparison.md` that the only dependency declaration change between `afaa165` and `4866027` is `net.zetetic:sqlcipher-android` `4.5.5` to `4.6.1`; all other changes in `android/app/build.gradle` are comments (signing, schema version, Room compatibility naming `4.6.1`, and MigrationTestHelper), and `android/build.gradle` is unchanged (blob `cbc5b7d44dd405cbd7a77a8a845a30ee5cdc2d20`). Also stated that the archived reports therefore capture the `4.6.1` candidate snapshot at `4866027`, not the `afaa165` baseline. No test, workflow, evidence artifact, or dependency declaration changed.
