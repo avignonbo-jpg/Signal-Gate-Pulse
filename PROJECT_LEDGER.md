@@ -39,6 +39,19 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-19 — SG-0.2 G4 declared-versus-resolved comparison prepared
+Who: Freebuff coding agent (Buffy); at the owner request
+What: Performed SG-0.2 G4 read-only review on `test/sqlcipher-4.6.1-candidate` at `4866027fa1f66811ee5d381218ff0e0d933e60b1`. The archived evidence at `5e87663e176e3f4e54b84334da32d134718c2986` passed the immutable-input preflight: all 34 archived file hashes match `run-metadata.json`, the commit is unambiguous, and the owner-excluded unit-test/androidTest runtime classpaths remain explicitly excluded. The comparison records declared versus resolved coordinates separately for the eight groups SQLCipher, Room, SQLite, Kotlin, Koin, WorkManager, Compose and test libraries. Resolved values are classified as direct, transitive, upgraded, constrained, platform/BOM-managed, substituted, local-JAR or unknown where applicable; Kotlin `jdk7` and `jdk8` constraints are recorded as `(c)`. Substitutions, local inputs and repositories are listed. Release dependency coverage is `not-evaluated`.
+
+Mandatory red-then-green validation: the new comparison test first failed because the comparison artifact was absent (red, exit 1). After the artifact was created, the hash checker passed for all 34 files, the comparison test passed for all eight groups, `git diff --check` passed, and `android/app/build.gradle` was unchanged (green).
+
+Actions runs for records commit `4866027` were read and all 12 completed success, attempt 1: `{50418622349, 50418622361, 50418622386, 50418622385, 50418608729, 50418608793, 50418608788, 50418608881, 50418608665, 50418608683, 50418608753, 50418608698}`.
+Files touched: Build-Plan.md; PROJECT_LEDGER.md; Source-Of-Truth.md; scripts/tests/test_sg02_comparison.sh; evidence/sg-0.2/5e87663e176e3f4e54b84334da32d134718c2986/declared-resolved-comparison.md
+Scope: G4 evidence and test only. No Android source, manifest, schema, dependency declaration, workflow, archived evidence, signing configuration, or `android/app/build.gradle` change.
+Validation status: `check-dependency-reports.sh` OK for all 34 hashes; red test exit 1 before artifact creation; green comparison test PASS; `git diff --check` PASS; source protection check PASS.
+Status: G4 comparison prepared; NV-001 remains OPEN pending owner review and confirmation. SG-0.3 must not start until owner confirms G4 closure. Runtime classpath reports and the post-G4 manual-dispatch Dependency Reports workflow change remain separate owner decisions/steps.
+Signature: Freebuff coding agent (Buffy); at the owner request — 2026-12-19
+
 2026-12-19 — SG-0.1 closure restated on owner confirmation
 Who: Freebuff coding agent (Buffy); at the owner request
 What: Restated SG-0.1 as CLOSED on owner confirmation dated 2026-12-19. The closure includes the empty `android/gradle/wrapper/gradle-wrapper.jar` note: the wrapper JAR was previously empty and was replaced with the official Gradle 8.9 wrapper JAR; this is recorded evidence, not an application-source change. The unit-test and androidTest runtime-classpath reports remain excluded by owner decision. Dependency Reports is to move to `workflow_dispatch` only after G4 closes, as a separate commit.
