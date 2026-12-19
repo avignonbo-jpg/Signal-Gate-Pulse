@@ -39,6 +39,15 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-19 — Dependency Reports workflow changed to workflow_dispatch only after SG-0.2 G4 closure
+Who: Freebuff coding agent (Buffy); at the owner request
+What: Changed `.github/workflows/dependency-reports.yml` to trigger on `workflow_dispatch` only. Removed the `push` trigger for `test/sqlcipher-4.6.1-candidate` and updated the header comment. This follows the separate post-G4 owner decision. No report-capture steps, scripts, evidence files, dependencies, or other workflows changed.
+Files touched: .github/workflows/dependency-reports.yml; PROJECT_LEDGER.md
+Scope: Workflow trigger only, after SG-0.2 G4 closure. No Android source, manifest, schema, dependency declaration, archived artifact file, signing configuration, or `android/app/build.gradle` change. Expected JVM unit-test total stays 166.
+Validation status: `scripts/check-workflow-branches.sh` OK; `scripts/check-action-pins.sh` OK; `scripts/check-contract.sh --plan Build-Plan.md` OK; `scripts/check-ledger-updated.sh 4866027 HEAD` append-only OK; `git diff --check` clean.
+Status: SG-0.2 G4 CLOSED and NV-001 CLOSED effective 2026-12-19; NV-008 OPEN; SG-0.3 not started. This workflow commit is local only and is not pushed pending owner instruction.
+Signature: Freebuff coding agent (Buffy); at the owner request — 2026-12-19
+
 2026-12-19 — SG-0.2 G4 and NV-001 closure pushed; Actions runs for ea1b151 recorded
 Who: Freebuff coding agent (Buffy); at the owner request
 What: Pushed local commits `d2231befc9256b4076ef189cac3783ea75449ff8` and `ea1b151edf5e41f6102db2b308863db053328bbe` without `--force` to `origin/test/sqlcipher-4.6.1-candidate`. Origin advanced from `957581c3a531f35398ff70c79a21558459bbdd02` to `ea1b151edf5e41f6102db2b308863db053328bbe`. The push triggered 12 Actions runs for head `ea1b151`: 8 push runs and 4 pull_request runs. All 12 completed with conclusion `success` on attempt 1; no run failed and no rerun was needed, so no Maven 429 rerun was made. Push runs: Governance Tests 50450160339; Dependency Reports (SG-0.2) 50450160343; Pulse Consumer CI 50450160347; Dependency and CVE Scan 50450160352; Compose Metrics CI 50450160354; SQLCipher 4.6.1 — 16 KB Page Runtime 50450160363; Pulse Instrumented Tests 50450160408; Secret Scan 50450160471. Pull request runs: Pulse Consumer CI 50450166008; Secret Scan 50450166023; Governance Tests 50450166038; Dependency and CVE Scan 50450166057. This records commit is local only and is not pushed; it triggers Actions runs that are not individually logged. Later records-only commits trigger runs that are not individually logged.

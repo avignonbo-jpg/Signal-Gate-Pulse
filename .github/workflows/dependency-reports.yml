@@ -3,12 +3,9 @@ name: Dependency Reports (SG-0.2)
 # SG-0.2 resolved dependency graph capture.
 # Non-blocking: this workflow is not a required check on the ruleset and never
 # commits to the branch. It uploads reports as an artifact keyed by commit SHA.
-# Runs only on the test bed (push) and on manual dispatch, with read-only
-# repository contents.
+# Runs only on manual dispatch, with read-only repository contents.
 
 on:
-  push:
-    branches: [ test/sqlcipher-4.6.1-candidate ]
   workflow_dispatch:
 
 permissions:
