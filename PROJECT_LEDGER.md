@@ -39,6 +39,15 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-19 — SG-0.2 G4 CLOSED and NV-001 CLOSED on owner confirmation; NV-008 stays open
+Who: Freebuff coding agent (Buffy); at the owner request
+What: The owner confirmed SG-0.2 G4 CLOSED and NV-001 CLOSED, effective 2026-12-19. NV-008 stays OPEN. Accepted limits recorded: debug variant only, release coverage not-evaluated; eight groups only (19 of 222 coordinates classified); `room-compiler` and `kotlin-gradle-plugin` are not captured by the reports; test runtime classpaths are excluded by owner decision. Updated the SG-0.2 status in `Build-Plan.md` and added the closure record row in `Source-Of-Truth.md`. The archived SG-0.2 evidence and the declared-versus-resolved comparison are unchanged. No dependency, workflow, or test change.
+Files touched: PROJECT_LEDGER.md; Build-Plan.md; Source-Of-Truth.md
+Scope: Closure record only. No Android source, manifest, schema, dependency declaration, workflow, archived artifact file, signing configuration, or `android/app/build.gradle` change. Expected JVM unit-test total stays 166.
+Validation status: `scripts/check-ledger-updated.sh` append-only OK; `scripts/check-contract.sh --plan Build-Plan.md` OK; `git diff --check` clean.
+Status: SG-0.2 G4 CLOSED; NV-001 CLOSED; NV-008 OPEN; SG-0.3 not started. This closure commit is for push with the earlier records commit `d2231be` at the owner request.
+Signature: Freebuff coding agent (Buffy); at the owner request — 2026-12-19
+
 2026-12-19 — SG-0.2 G4 candidate-baseline clarification pushed; Actions runs for 957581c recorded
 Who: Freebuff coding agent (Buffy); at the owner request
 What: Pushed the fifth local commit `957581c3a531f35398ff70c79a21558459bbdd02` without `--force` to `origin/test/sqlcipher-4.6.1-candidate`. Origin advanced from `4866027fa1f66811ee5d381218ff0e0d933e60b1` to `957581c3a531f35398ff70c79a21558459bbdd02`. The push triggered 12 Actions runs for head `957581c`: 8 push runs and 4 pull_request runs. All 12 completed with conclusion `success` on attempt 1; no run failed and no rerun was needed, so no Maven 429 rerun was made. Push runs: Compose Metrics CI 50446946089; Governance Tests 50446946092; Dependency and CVE Scan 50446946138; Dependency Reports (SG-0.2) 50446946141; SQLCipher 4.6.1 — 16 KB Page Runtime 50446946146; Pulse Consumer CI 50446946147; Pulse Instrumented Tests 50446946168; Secret Scan 50446946208. Pull request runs: Dependency and CVE Scan 50446951224; Pulse Consumer CI 50446951225; Governance Tests 50446951227; Secret Scan 50446951282. This records commit is local only and was not pushed; it triggers Actions runs which will not be individually logged.
