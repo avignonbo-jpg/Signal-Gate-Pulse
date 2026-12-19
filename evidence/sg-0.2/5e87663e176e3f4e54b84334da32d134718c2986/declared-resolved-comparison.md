@@ -1,6 +1,6 @@
 # SG-0.2 declared-versus-resolved dependency comparison
 
-**Agent-authored comparison.** The archived reports are immutable evidence from commit `5e87663e176e3f4e54b84334da32d134718c2986`, captured by Dependency Reports run `50320512922` on JDK 17 / x86_64. This comparison does not modify the archived reports or `android/app/build.gradle`.
+**Agent-authored comparison.** The archived reports are immutable evidence from commit `5e87663e176e3f4e54b84334da32d134718c2986`, captured by Dependency Reports run `50320512922` on JDK 17 / x86_64. This comparison does not modify the archived reports or `android/app/build.gradle`. This file is agent-authored, is not part of artifact 17236747851, and is not one of the 34 hashed files listed in `run-metadata.json`.
 
 The declared column is read from `android/build.gradle` and `android/app/build.gradle` at the G4 branch snapshot. The resolved column is read from the archived reports. `->` means a requested version was selected at another resolved version; `(c)` means Gradle constraint selection. Direct, transitive, upgraded, constrained, substituted, local-JAR, platform/BOM, and unknown cases are classified separately.
 
@@ -16,7 +16,10 @@ Release dependency coverage: **not-evaluated**. The owner-excluded `pulseDebugUn
 
 | Coordinate | Declared | Resolved | Classification | Report |
 |---|---|---|---|---|
-| `androidx.room:room-runtime`, `room-ktx`, `room-compiler`, `room-testing` | `2.6.1` (`android/app/build.gradle:181-184,228,242`) | `2.6.1` | direct; atomic-group constraints retained at `2.6.1` | `evidence/sg-0.2/5e87663e176e3f4e54b84334da32d134718c2986/dependencyInsight-androidx.room.txt` |
+| `androidx.room:room-runtime`, `room-ktx`, `room-testing` | `2.6.1` (`android/app/build.gradle:181-183,228,242`) | `2.6.1` | direct; atomic-group constraints retained at `2.6.1` | `evidence/sg-0.2/5e87663e176e3f4e54b84334da32d134718c2986/dependencyInsight-androidx.room.txt` |
+| `androidx.room:room-compiler` | `2.6.1` (`android/app/build.gradle:184`) | not captured | coverage gap: declared as a `ksp` processor; processor configurations are not captured in the four archived reports | coverage gap: absent from the four archived reports |
+
+Coverage gap: `androidx.room:room-compiler` is declared at `android/app/build.gradle:184` as `ksp "androidx.room:room-compiler:$room_version"`, but it is absent from all four archived reports (`pulseDebugCompileClasspath`, `pulseDebugRuntimeClasspath`, `pulseDebugUnitTestCompileClasspath`, `pulseDebugAndroidTestCompileClasspath`) because processor configurations are not captured. Its resolved version is therefore not verified by the archived reports.
 
 ### Group: SQLite
 
@@ -66,4 +69,8 @@ Release dependency coverage: **not-evaluated**. The owner-excluded `pulseDebugUn
 
 ## A1 lineage note and limitations
 
-The declared baseline is the `afaa165` source snapshot; the official Gradle wrapper JAR replacement is at `946b6a1`; the archived reports are captured at `5e87663`. The reports cover the four captured configurations only. They do not cover the two owner-excluded test runtime configurations or the release variant. NV-001 therefore remains open pending owner review and confirmation; this artifact does not authorize a dependency edit.
+The declared baseline is the `afaa165` source snapshot; the official Gradle wrapper JAR replacement is at `946b6a1`; the archived reports are captured at `5e87663`. The reports cover the four captured configurations only. They do not cover the two owner-excluded test runtime configurations, the release variant, or the `ksp` processor configuration for `room-compiler`. NV-001 therefore remains open pending owner review and confirmation; this artifact does not authorize a dependency edit.
+
+## Test baseline and non-authoritative result provenance
+
+The authoritative baseline is 166 JVM unit tests on JDK 17 / x86_64 CI. A separate 138-test / 33-failure result was recorded from branch `consumer-v1` at `27dc736`, task `:app:testPulseDebugUnitTest`, architecture `aarch64`, JDK `21.0.13.1`. That result is non-authoritative, and its result files are not in this repository.
