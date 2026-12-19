@@ -32,14 +32,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.signalgate.pulse.BuildConfig
 import com.signalgate.pulse.diagnostics.AppLogEntry
 import com.signalgate.pulse.ui.viewmodels.LogcatViewModel
 import org.koin.androidx.compose.koinViewModel
 
 /**
- * Debug-only in-app Logcat viewer. The [BuildConfig.DEBUG] guard keeps this screen
- * blank in release builds.
+ * In-app Logcat viewer. It is available in debug and release builds during
+ * live-device testing; restrict it before public release.
  *
  * The Copy both action exists so logs can be pulled off a real device with no adb
  * or desktop access. It copies exactly the currently displayed (filtered) entries
@@ -49,8 +48,6 @@ import org.koin.androidx.compose.koinViewModel
 fun LogcatViewerScreen(
     viewModel: LogcatViewModel = koinViewModel()
 ) {
-    if (!BuildConfig.DEBUG) return
-
     val appLogs by viewModel.appLogs.collectAsState()
     val systemLogs by viewModel.systemLogs.collectAsState()
     val context = LocalContext.current

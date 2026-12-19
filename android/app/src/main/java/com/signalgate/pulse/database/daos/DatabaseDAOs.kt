@@ -222,6 +222,9 @@ interface CallLogDao {
     @Query("DELETE FROM call_log WHERE timestamp < :timestamp")
     suspend fun deleteOldCallLogs(timestamp: Long)
 
+    @Query("DELETE FROM call_log WHERE id NOT IN (SELECT id FROM call_log ORDER BY timestamp DESC, id DESC LIMIT :maxRows)")
+    suspend fun trimCallLogs(maxRows: Int)
+
     @Update
     suspend fun updateCallLog(callLog: CallLogEntry)
 

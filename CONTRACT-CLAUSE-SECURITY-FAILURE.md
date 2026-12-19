@@ -1,6 +1,6 @@
 # Contract clause: SECURITY_FAILURE (screening-integrity failure)
 
-> **Status: POLICY APPROVED by the owner on 2026-10-05 (ring through).** The clause text is ready to merge into `Architecture-Contract.md`. Sections 6 and 7 list known gaps and proposed follow-ups that are NOT yet approved or implemented. Based on source at commit `8fd768eaeec0fd63d8c849c626ba4e4426624eac` (same code as audited `a3bae8a`). Test evidence is in section 9: a CI run's per-class results (reported by the coding agent, not by me) and one scratch probe run. Items tagged **[CURRENT]** are read from source. Items tagged **[PROPOSED]** are not implemented and are not claims about the code.
+> **Status: POLICY APPROVED by the owner on 2026-10-05 (ring through) and MERGED into `Architecture-Contract.md` as AC-PRN-006..008.** This file remains the source record for the approved clause. Sections 6 and 7 list known gaps and proposed follow-ups that are NOT yet approved or implemented. Based on source at commit `8fd768eaeec0fd63d8c849c626ba4e4426624eac` (same code as audited `a3bae8a`). Test evidence is in section 9: a CI run's per-class results (reported by the coding agent, not by me) and one scratch probe run. Items tagged **[CURRENT]** are read from source. Items tagged **[PROPOSED]** are not implemented and are not claims about the code.
 
 ## 1. Definition
 

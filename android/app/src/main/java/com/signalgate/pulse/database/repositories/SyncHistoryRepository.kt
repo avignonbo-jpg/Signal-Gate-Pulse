@@ -8,9 +8,14 @@ import com.signalgate.pulse.database.entities.SyncHistoryEntry
  * for all sync-history read and write operations.
  */
 class SyncHistoryRepository(private val syncHistoryDao: SyncHistoryDao) {
+    companion object {
+        const val RETENTION_DAYS = 30
+        const val RETENTION_WINDOW_MS = RETENTION_DAYS * 24L * 60L * 60L * 1000L
+    }
 
     suspend fun insertSyncHistory(entry: SyncHistoryEntry) {
         syncHistoryDao.insertSyncHistory(entry)
+        enforceRetention()
     }
 
     suspend fun getSyncHistoryBySourceId(sourceId: Int, limit: Int = 10): List<SyncHistoryEntry> {
@@ -23,5 +28,10 @@ class SyncHistoryRepository(private val syncHistoryDao: SyncHistoryDao) {
 
     suspend fun deleteOldSyncHistory(beforeTimestamp: Long) {
         syncHistoryDao.deleteOldSyncHistory(beforeTimestamp)
+    }
+
+    /** Enforces the owner-selected 30-day sync-history retention window. */
+    suspend fun enforceRetention(now: Long = System.currentTimeMillis()) {
+        syncHistoryDao.deleteOldSyncHistory(now - RETENTION_WINDOW_MS)
     }
 }

@@ -1,69 +1,132 @@
 package com.signalgate.pulse.data.security
 
-import com.signalgate.pulse.data.models.CallType
+import com.signalgate.pulse.database.daos.PhoneNumberPatternProjection
+import com.signalgate.pulse.database.daos.SourceDao
+import com.signalgate.pulse.database.daos.UnifiedEntryDao
+import com.signalgate.pulse.database.entities.SourceEntity
+import com.signalgate.pulse.database.entities.UnifiedEntryEntity
+import com.signalgate.pulse.database.repositories.DataSourceRepository
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+import org.robolectric.RobolectricTestRunner
 
+/**
+ * Active precedence and Bloom fast-pass coverage for DataSourceRepository.
+ *
+ * Replaces the old PrecedenceEngine tests after that unreferenced engine was removed.
+ */
+@RunWith(RobolectricTestRunner::class)
 class PrecedenceEngineTest {
-    @Test fun allowList_winsOverManualBlockAndBloomMatch_withoutDatabaseQuery() {
+
+    private val sourceDao = mock<SourceDao>()
+    private val entryDao = mock<UnifiedEntryDao>()
+    private val repository = DataSourceRepository(
+        sourceDao = sourceDao,
+        entryDao = entryDao,
+        bloomFilter = BloomFilterEngine(100, 0.01),
+        patternBloomFilter = BloomFilterEngine(100, 0.01)
+    )
+
+    @Test
+    fun allowEntry_winsOverBlockEntryInPriorityOrder(): Unit = runBlocking {
         val number = "+12025550101"
-        val bloom = BloomFilterEngine(100, 0.01).apply { insert(number) }
-        val engine = PrecedenceEngine(bloom, hashSetOf(number), hashSetOf(number))
-        var queried = false
-        val result = engine.evaluateIncomingCall(number) { queried = true; true }
-        assertEquals(CallType.INCOMING, result)
-        assertFalse(queried)
+        whenever(entryDao.findEntriesByPhoneNumberWithPriority(number)).thenReturn(
+            listOf(
+                UnifiedEntryEntity(phoneNumber = number, action = "ALLOW", sourceId = 1, confidence = 100),
+                UnifiedEntryEntity(phoneNumber = number, action = "BLOCK", sourceId = 2, confidence = 85)
+            )
+        )
+        whenever(entryDao.findMatchingBlockPatternsWithPriority(number)).thenReturn(emptyList())
+
+        val decision = repository.getCallDecision(number)
+
+        assertEquals("ALLOW", decision.action)
+        assertEquals("manual_allow", decision.source)
     }
 
-    @Test fun manualBlock_winsOverBloomMiss_withoutDatabaseQuery() {
+    @Test
+    fun manualBlock_returnsBlockWhenNoAllowOutranksIt(): Unit = runBlocking {
         val number = "+12025550102"
-        val engine = PrecedenceEngine(
-            BloomFilterEngine(100, 0.01), hashSetOf(), hashSetOf(number)
+        whenever(sourceDao.getSourceById(1)).thenReturn(
+            SourceEntity(id = 1, name = "Manual User Rules", type = "MANUAL", pathOrUrl = "manual")
         )
-        var queried = false
-        val result = engine.evaluateIncomingCall(number) { queried = true; false }
-        assertEquals(CallType.BLOCKED, result)
-        assertFalse(queried)
+        whenever(entryDao.findEntriesByPhoneNumberWithPriority(number)).thenReturn(
+            listOf(UnifiedEntryEntity(phoneNumber = number, action = "BLOCK", sourceId = 1))
+        )
+        whenever(entryDao.findMatchingBlockPatternsWithPriority(number)).thenReturn(emptyList())
+
+        val decision = repository.getCallDecision(number)
+
+        assertEquals("BLOCK", decision.action)
+        assertEquals("manual_block", decision.source)
     }
 
-    @Test fun bloomMiss_returnsIncoming_withoutDatabaseQuery() {
-        val engine = PrecedenceEngine(
-            BloomFilterEngine(100, 0.01), hashSetOf(), hashSetOf()
-        )
-        var queried = false
-        val result = engine.evaluateIncomingCall("+12025550103") { queried = true; true }
-        assertEquals(CallType.INCOMING, result)
-        assertFalse(queried)
+    @Test
+    fun bloomMiss_skipsDatabaseQueryAfterRehydration(): Unit = runBlocking {
+        whenever(entryDao.getPhoneNumberPatternPage(any(), any())).thenReturn(emptyList())
+        repository.rehydrateBloomFilters()
+
+        val decision = repository.getCallDecision("+12025550103")
+
+        assertEquals("ALLOW", decision.action)
+        assertEquals("default", decision.source)
+        verify(entryDao, never()).findEntriesByPhoneNumberWithPriority(any())
+        verify(entryDao, never()).findMatchingBlockPatternsWithPriority(any())
     }
 
-    @Test fun bloomHit_confirmedByDatabase_returnsSpam() {
+    @Test
+    fun bloomHit_confirmedByDatabase_returnsBlock(): Unit = runBlocking {
         val number = "+12025550104"
-        val bloom = BloomFilterEngine(100, 0.01).apply { insert(number) }
-        val engine = PrecedenceEngine(bloom, hashSetOf(), hashSetOf())
-        var queriedNumber: String? = null
-        val result = engine.evaluateIncomingCall(number) { queriedNumber = it; true }
-        assertEquals(CallType.SPAM, result)
-        assertEquals(number, queriedNumber)
-    }
-
-    @Test fun bloomHitRejectedByDatabase_returnsIncoming() {
-        val number = "+12025550105"
-        val bloom = BloomFilterEngine(100, 0.01).apply { insert(number) }
-        val engine = PrecedenceEngine(bloom, hashSetOf(), hashSetOf())
-        var count = 0
-        val result = engine.evaluateIncomingCall(number) { count++; false }
-        assertEquals(CallType.INCOMING, result)
-        assertEquals(1, count)
-    }
-
-    @Test fun invalidInput_returnsIncoming_withoutDatabaseQuery() {
-        val engine = PrecedenceEngine(
-            BloomFilterEngine(100, 0.01), hashSetOf(), hashSetOf()
+        whenever(entryDao.getPhoneNumberPatternPage(any(), any())).thenReturn(
+            listOf(PhoneNumberPatternProjection(number, isPattern = false)),
+            emptyList()
         )
-        var queried = false
-        val result = engine.evaluateIncomingCall("!!!<>") { queried = true; true }
-        assertEquals(CallType.INCOMING, result)
-        assertFalse(queried)
+        whenever(sourceDao.getSourceById(1)).thenReturn(
+            SourceEntity(id = 1, name = "Manual User Rules", type = "MANUAL", pathOrUrl = "manual")
+        )
+        whenever(entryDao.findEntriesByPhoneNumberWithPriority(number)).thenReturn(
+            listOf(UnifiedEntryEntity(phoneNumber = number, action = "BLOCK", sourceId = 1))
+        )
+        repository.rehydrateBloomFilters()
+
+        val decision = repository.getCallDecision(number)
+
+        assertEquals("BLOCK", decision.action)
+        verify(entryDao).findEntriesByPhoneNumberWithPriority(number)
+    }
+
+    @Test
+    fun bloomHitRejectedByDatabase_returnsAllow(): Unit = runBlocking {
+        val number = "+12025550105"
+        whenever(entryDao.getPhoneNumberPatternPage(any(), any())).thenReturn(
+            listOf(PhoneNumberPatternProjection(number, isPattern = false)),
+            emptyList()
+        )
+        whenever(entryDao.findEntriesByPhoneNumberWithPriority(number)).thenReturn(emptyList())
+        whenever(entryDao.findMatchingBlockPatternsWithPriority(number)).thenReturn(emptyList())
+        repository.rehydrateBloomFilters()
+
+        val decision = repository.getCallDecision(number)
+
+        assertEquals("ALLOW", decision.action)
+        verify(entryDao).findEntriesByPhoneNumberWithPriority(number)
+    }
+
+    @Test
+    fun invalidInput_returnsAllow_withoutDatabaseQuery(): Unit = runBlocking {
+        val decision = repository.getCallDecision("!!!<>")
+
+        assertEquals("ALLOW", decision.action)
+        assertFalse(decision.action == "BLOCK")
+        verify(entryDao, never()).findEntriesByPhoneNumberWithPriority(any())
+        verify(entryDao, never()).findMatchingBlockPatternsWithPriority(any())
     }
 }

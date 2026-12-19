@@ -172,7 +172,7 @@ class CallScreeningEngine(
         callDetails: android.telecom.Call.Details?
     ): CallInfo {
         // Read fresh every call rather than caching in a field: onboarding Step 3
-        // (or a future Settings toggle) can change this mid-session, and this is
+        // (or the Settings screen) can change this mid-session, and this is
         // cheap — a single indexed key lookup — compared to the cost of a stale
         // protection level silently persisting until process restart.
         // Phase 0.6 scope note: this catch block is intentionally NOT a SECURITY_FAILURE

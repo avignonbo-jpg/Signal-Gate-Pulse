@@ -1,10 +1,12 @@
 package com.signalgate.pulse.ui.viewmodels
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.signalgate.pulse.data.repositories.ContactsRepository
-import com.signalgate.pulse.database.repositories.BlocklistRepository
 import com.signalgate.pulse.database.repositories.SettingRepository
 import com.signalgate.pulse.logic.SecurityRuleRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,7 +22,6 @@ data class ContactItem(
 
 class ContactsViewModel(
     private val securityRuleRepository: SecurityRuleRepository,
-    private val blocklistRepository: BlocklistRepository,
     private val settingRepository: SettingRepository,
     private val contactsRepository: ContactsRepository
 ) : ViewModel() {
@@ -56,16 +57,35 @@ class ContactsViewModel(
     val selectedCount: Int
         get() = _contacts.value.count { it.isSelected }
 
-    fun loadContacts(@Suppress("UNUSED_PARAMETER") context: Context) {
+    fun loadContacts(context: Context) {
         viewModelScope.launch {
             _isLoading.value = true
-            val loaded = contactsRepository.loadContacts()
+            _saveError.value = null
+            try {
+                val appContext = context.applicationContext ?: context
+                if (ContextCompat.checkSelfPermission(
+                        appContext,
+                        Manifest.permission.READ_CONTACTS
+                    ) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    _contacts.value = emptyList()
+                    _saveError.value = "Contacts permission is not granted. You can skip this step."
+                    return@launch
+                }
 
-            _contacts.value = loaded
-                .distinctBy { it.normalizedNumber }
-                .sortedBy { it.displayName }
-
-            _isLoading.value = false
+                val loaded = contactsRepository.loadContacts()
+                _contacts.value = loaded
+                    .distinctBy { it.normalizedNumber }
+                    .sortedBy { it.displayName }
+            } catch (e: SecurityException) {
+                _contacts.value = emptyList()
+                _saveError.value = "Contacts permission is not granted. You can skip this step."
+            } catch (e: Exception) {
+                _contacts.value = emptyList()
+                _saveError.value = "Couldn't load contacts — please try again."
+            } finally {
+                _isLoading.value = false
+            }
         }
     }
 
@@ -154,11 +174,11 @@ class ContactsViewModel(
     }
 
     /**
-     * Block a single contact via BlocklistRepository (Step 1.3).
+     * Block a single contact via the single authoritative rule boundary (Step 1.3).
      */
     fun blockContact(phoneNumber: String, reason: String = "Manual block from contacts") {
         viewModelScope.launch {
-            blocklistRepository.addBlockRule(phoneNumber, reason)
+            securityRuleRepository.addManualBlock(phoneNumber, reason)
         }
     }
 

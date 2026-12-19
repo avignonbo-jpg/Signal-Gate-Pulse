@@ -33,9 +33,7 @@ import org.koin.core.component.inject
  * BroadcastReceiver is an ingress point, not a persistence owner. It now
  * depends on PendingCardRepository (the existing Layer 3 wrapper — already
  * present in the codebase, just not used here before) and
- * SecurityRuleRepository (the new Layer 5 mutation boundary, §5.2) instead
- * of BlocklistRepository, since BlocklistRepository is itself now a
- * deprecated facade over SecurityRuleRepository (see that class's doc).
+ * SecurityRuleRepository (the Layer 5 mutation boundary, §5.2).
  */
 class CallActionReceiver : BroadcastReceiver(), KoinComponent {
 

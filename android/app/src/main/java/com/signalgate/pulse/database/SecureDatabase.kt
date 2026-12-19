@@ -15,16 +15,25 @@ object SecureDatabase {
     private const val DB_NAME = "secure_signal.db"
 
     init {
-        // Required for net.zetetic:sqlcipher-android (unlike the legacy
-        // net.sqlcipher.database library, this artifact does NOT auto-load its
-        // native library via SQLiteDatabase.loadLibs()). Without this call,
-        // SQLiteConnection.nativeOpen() has no native implementation bound and
-        // every DB open throws UnsatisfiedLinkError, crash-looping the app.
-        System.loadLibrary("sqlcipher")
+        // Best-effort early load. A failure is logged here and retried with a
+        // clear error right before the database is opened, so a missing native
+        // library does not crash the process during class initialization.
+        runCatching { System.loadLibrary("sqlcipher") }
+            .onFailure { Timber.e(it, "SQLCipher native library early load failed") }
+    }
+
+    private fun loadNativeLibraryOrThrow() {
+        try {
+            System.loadLibrary("sqlcipher")
+        } catch (e: UnsatisfiedLinkError) {
+            Timber.e(e, "SQLCipher native library could not be loaded")
+            throw IllegalStateException("SQLCipher native library could not be loaded", e)
+        }
     }
 
     fun getDatabase(context: Context): SignalGateDatabase {
         StartupDiagnostics.mark(StartupDiagnostics.Event.SQLCIPHER_INIT_BEGIN)
+        var recoveredFromKeystoreInvalidation = false
         // Updated per Architecture Contract Step 0.1:
         // Replaced hardcoded passphrase with Android Keystore derivation.
         val passphrase = try {
@@ -44,17 +53,16 @@ object SecureDatabase {
                 context.getDatabasePath("$DB_NAME-shm").delete()
             }
             DatabaseResetEvent.signal()
-            SecurityUtils.resetDatabasePassphrase(context)
+            val resetPassphrase = SecurityUtils.resetDatabasePassphrase(context)
+            recoveredFromKeystoreInvalidation = true
+            resetPassphrase
         }
 
         // Known sqlcipher-android quirk (zetetic/sqlcipher-android issue #4):
         // loading the native lib in an init{} block / Application.onCreate() is
         // sometimes NOT sufficient — the SupportOpenHelperFactory needs the
         // load call to happen in close proximity to its own construction.
-        // System.loadLibrary is idempotent, so this second call is a safe,
-        // cheap no-op on runs where the init{} block already loaded it, and a
-        // real fix on the runs where it didn't.
-        System.loadLibrary("sqlcipher")
+        loadNativeLibraryOrThrow()
 
         val factory = SupportOpenHelperFactory(passphrase)
         StartupDiagnostics.mark(StartupDiagnostics.Event.SQLCIPHER_FACTORY_READY)
@@ -91,6 +99,22 @@ object SecureDatabase {
                 override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                     super.onOpen(db)
                     StartupDiagnostics.mark(StartupDiagnostics.Event.ROOM_OPEN_MIGRATION_END)
+                    if (recoveredFromKeystoreInvalidation) {
+                        // PRAGMA integrity_check policy: run only on the reset/recovery
+                        // path, not on every normal open, so normal startup cost stays flat.
+                        val result = runCatching {
+                            db.query("PRAGMA integrity_check").use { cursor ->
+                                if (cursor.moveToFirst()) cursor.getString(0) ?: "unknown" else "unknown"
+                            }
+                        }.getOrElse { error ->
+                            "error: ${error.message ?: error::class.simpleName}"
+                        }
+                        if (!result.equals("ok", ignoreCase = true)) {
+                            Timber.e("Database integrity check after reset returned: $result")
+                        } else {
+                            Timber.i("Database integrity check after reset: ok")
+                        }
+                    }
                 }
             })
             .openHelperFactory(factory)

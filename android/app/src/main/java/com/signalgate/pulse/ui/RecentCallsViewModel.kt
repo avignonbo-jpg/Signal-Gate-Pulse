@@ -3,11 +3,10 @@ package com.signalgate.pulse.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.signalgate.pulse.database.entities.CallLogEntry
-import com.signalgate.pulse.database.entities.UnifiedEntryEntity
 import com.signalgate.pulse.database.repositories.CallLogRepository
-import com.signalgate.pulse.database.repositories.DataSourceRepository
 import com.signalgate.pulse.data.models.CallLogItem
 import com.signalgate.pulse.data.models.CallType
+import com.signalgate.pulse.logic.SecurityRuleRepository
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -18,13 +17,28 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+internal fun callLogDecisionLabel(decision: String, spamStatus: String? = null): String =
+    if (decision == "SECURITY_FAILURE" || spamStatus == "SECURITY_FAILURE") {
+        "Could not screen this call"
+    } else {
+        decision
+    }
+
+internal fun callLogTypeFor(decision: String, spamStatus: String? = null): CallType = when {
+    decision == "SECURITY_FAILURE" || spamStatus == "SECURITY_FAILURE" -> CallType.SECURITY_FAILURE
+    decision == "BLOCK" -> CallType.BLOCKED
+    decision == "SCREEN" -> CallType.SPAM
+    decision == "ALLOW" -> CallType.INCOMING
+    else -> CallType.INCOMING
+}
+
 /**
- * Uses [CallLogRepository] and [DataSourceRepository] as the production data path.
+ * Uses [CallLogRepository] and [SecurityRuleRepository] as the production data path.
  * Raw DAO access has been removed; all mutations go through the repository layer.
  */
 class RecentCallsViewModel(
     private val callLogRepository: CallLogRepository,
-    private val dataSourceRepository: DataSourceRepository
+    private val securityRuleRepository: SecurityRuleRepository
 ) : ViewModel() {
 
     // Preserves TelemetryViewModel’s UI transformation under the screen-owned
@@ -39,12 +53,7 @@ class RecentCallsViewModel(
                     phoneNumber = entity.phoneNumber,
                     location = "Unknown Location",
                     timestamp = dateFormat.format(Date(entity.timestamp)),
-                    type = when (entity.decision) {
-                        "BLOCK" -> CallType.BLOCKED
-                        "ALLOW" -> CallType.INCOMING
-                        "SCREEN" -> CallType.SPAM
-                        else -> CallType.INCOMING
-                    },
+                    type = callLogTypeFor(entity.decision, entity.spamStatus),
                     matchedSources = entity.matchedSources?.split(",") ?: emptyList(),
                     riskConfidence = entity.confidence ?: 0
                 )
@@ -73,31 +82,13 @@ class RecentCallsViewModel(
 
     fun blockNumber(phoneNumber: String) {
         viewModelScope.launch {
-            dataSourceRepository.insertEntriesAuthoritative(
-                listOf(
-                    UnifiedEntryEntity(
-                        phoneNumber = phoneNumber,
-                        action = "BLOCK",
-                        sourceId = 1 // Source ID 1 is the MANUAL entry source
-                    )
-                )
-            )
-            dataSourceRepository.rebuildDerivedIndexes()
+            securityRuleRepository.addManualBlock(phoneNumber)
         }
     }
 
     fun whitelistNumber(phoneNumber: String) {
         viewModelScope.launch {
-            dataSourceRepository.insertEntriesAuthoritative(
-                listOf(
-                    UnifiedEntryEntity(
-                        phoneNumber = phoneNumber,
-                        action = "ALLOW",
-                        sourceId = 1 // Source ID 1 is the MANUAL entry source
-                    )
-                )
-            )
-            dataSourceRepository.rebuildDerivedIndexes()
+            securityRuleRepository.addManualAllow(phoneNumber)
         }
     }
 }

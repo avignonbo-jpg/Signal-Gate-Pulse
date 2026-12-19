@@ -3,8 +3,8 @@ package com.signalgate.pulse.ui.digest
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.signalgate.pulse.database.entities.PendingCardEntity
-import com.signalgate.pulse.database.repositories.BlocklistRepository
 import com.signalgate.pulse.database.repositories.PendingCardRepository
+import com.signalgate.pulse.logic.SecurityRuleRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
@@ -17,20 +17,16 @@ import kotlinx.coroutines.launch
  * Three actions:
  *   [dismissCard]  — marks one card dismissed (user swipe or explicit dismiss tap).
  *   [dismissAll]   — clears the entire queue (Dismiss All button).
- *   [markAsNotSpam] — allowlists the number via BlocklistRepository, then dismisses
+ *   [markAsNotSpam] — allowlists the number via SecurityRuleRepository, then dismisses
  *                     the card. Single tap from the "Not Spam" button on each card
  *                     or from the inline notification RemoteAction.
  *
- * Injected via Koin: PendingCardRepository (get()), BlocklistRepository (get()).
+ * Injected via Koin: PendingCardRepository (get()), SecurityRuleRepository (get()).
  * Registered in AppModule.kt viewModelModule.
- *
- * Fixed per architecture drift-detection lint (Roadmap Step 0.4): this
- * previously injected PendingCardDao directly, violating the UI -> DAO
- * layer boundary — PendingCardRepository already existed and wraps it.
  */
 class PendingCardViewModel(
     private val pendingCardRepository: PendingCardRepository,
-    private val blocklistRepository: BlocklistRepository
+    private val securityRuleRepository: SecurityRuleRepository
 ) : ViewModel() {
 
     val undismissedCards: Flow<List<PendingCardEntity>> =
@@ -56,12 +52,13 @@ class PendingCardViewModel(
      *   1. Allowlists the phone number so future calls ring through.
      *   2. Dismisses the card from the digest queue.
      *
-     * The reason string surfaces in BlocklistRepository audit records and in
-     * the [UnifiedEntryEntity] notes field for traceability.
+     * The reason string surfaces in SecurityRuleRepository audit records and in
+     * the [com.signalgate.pulse.database.entities.UnifiedEntryEntity] notes field
+     * for traceability.
      */
     fun markAsNotSpam(card: PendingCardEntity) {
         viewModelScope.launch {
-            blocklistRepository.addAllowRule(
+            securityRuleRepository.addManualAllow(
                 phoneNumber = card.phoneNumber,
                 reason = "Not Spam — user overturn via digest"
             )

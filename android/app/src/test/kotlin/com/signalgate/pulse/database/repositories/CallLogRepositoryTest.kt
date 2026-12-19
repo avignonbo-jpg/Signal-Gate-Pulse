@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
@@ -72,5 +73,19 @@ class CallLogRepositoryTest {
         assertEquals(11, repository.getCallsInRange(100L, 200L))
         verify(dao).getBlockedCallsCount(100L)
         verify(dao).getCallsInRange(100L, 200L)
+    }
+
+    @Test fun enforceRetention_deletesBeforeThirtyDaysAndTrimsTo500Rows(): Unit = runBlocking {
+        val now = 1_800_000_000_000L
+        repository.enforceRetention(now)
+        verify(dao).deleteOldCallLogs(now - CallLogRepository.RETENTION_WINDOW_MS)
+        verify(dao).trimCallLogs(CallLogRepository.MAX_ROWS)
+    }
+
+    @Test fun insertCallLog_appliesRetentionAfterTheWrite(): Unit = runBlocking {
+        repository.insertCallLog(entry())
+        verify(dao).insertCallLog(any())
+        verify(dao).deleteOldCallLogs(any())
+        verify(dao).trimCallLogs(CallLogRepository.MAX_ROWS)
     }
 }

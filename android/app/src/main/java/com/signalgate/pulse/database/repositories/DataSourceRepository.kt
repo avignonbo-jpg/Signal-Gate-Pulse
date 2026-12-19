@@ -48,9 +48,9 @@ import kotlinx.coroutines.flow.map
  *
  * Rehydration readiness (revised this session): rehydration runs on a
  * background coroutine kicked off from MainApplication, NOT inside
- * AppModule.initializeDatabase()'s runBlocking startup path. Unlike
+ * AppModule.initializeDatabase()'s startup path. Unlike
  * DatabaseInitializer.seedRequiredSources() — which IS binding, because
- * getCallDecision() and BlocklistRepository structurally depend on the
+ * getCallDecision() and SecurityRuleRepository structurally depend on the
  * MANUAL source row existing — the bloom filters are a pure read-skip
  * optimization. getCallDecision() is fully correct with empty filters, just
  * not yet fast, so there's no correctness reason to block startup (and, on a
@@ -94,11 +94,10 @@ class DataSourceRepository(
             .toSet()
 
         /**
-         * Page size for rehydrateBloomFilters()'s paged read. Matches
-         * DataSyncEngine's CHUNK_SIZE convention for the same reason: large
-         * enough that the per-page query overhead is negligible next to
-         * 500,000 rows, small enough that one page is never itself a
-         * meaningful allocation spike.
+         * Page size for rehydrateBloomFilters()'s paged read: large enough
+         * that the per-page query overhead is negligible next to 500,000 rows,
+         * small enough that one page is never itself a meaningful allocation
+         * spike.
          */
         private const val REHYDRATION_PAGE_SIZE = 1_000
     }
@@ -385,7 +384,8 @@ class DataSourceRepository(
      * column of every row into one in-memory List before this loop could
      * process a single entry, a multi-hundred-thousand-object spike at scale
      * since this runs not just at startup but after every manual rule change
-     * (SecurityRuleRepository) and every sync batch (DataSyncEngine). Paging
+     * (SecurityRuleRepository) and every sync batch through
+     * SecurityRuleRepository. Paging
      * keeps peak heap bounded regardless of table size; see the DAO method's
      * doc for why ORDER BY id makes paging safe against concurrent writes.
      */

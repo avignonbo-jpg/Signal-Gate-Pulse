@@ -169,10 +169,11 @@ object SecurityUtils {
     ): ByteArray {
         val newPassphrase = ByteArray(PASSPHRASE_LENGTH_BYTES).apply { SecureRandom().nextBytes(this) }
         val (ciphertext, iv) = encrypt(secretKey, newPassphrase)
-        prefs.edit()
+        val committed = prefs.edit()
             .putString(PREF_CIPHERTEXT, Base64.encodeToString(ciphertext, Base64.NO_WRAP))
             .putString(PREF_IV, Base64.encodeToString(iv, Base64.NO_WRAP))
-            .apply()
+            .commit()
+        check(committed) { "Could not persist the wrapped database passphrase" }
         return newPassphrase
     }
 

@@ -2,14 +2,18 @@ package com.signalgate.pulse.ui.screens
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.signalgate.pulse.BuildConfig
+import com.signalgate.pulse.database.repositories.HeuristicsMode
 import org.koin.androidx.compose.koinViewModel
 
 /**
@@ -47,6 +51,7 @@ fun SettingsScreen(
     val red by viewModel.shieldRed.collectAsState()
     val green by viewModel.shieldGreen.collectAsState()
     val blue by viewModel.shieldBlue.collectAsState()
+    val heuristicsMode by viewModel.heuristicsMode.collectAsState()
     val saveConfirmed by viewModel.saveConfirmed.collectAsState()
 
     var showDialog by remember { mutableStateOf(false) }
@@ -129,6 +134,41 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // ── Section: Protection Level ───────────────────────────────────────
+            Text(
+                "Protection Level",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                "Choose how borderline calls are reviewed on this device.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            HeuristicsMode.entries.forEach { mode ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { viewModel.setHeuristicsMode(mode) }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = mode == heuristicsMode,
+                        onClick = null
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(mode.label, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            mode.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             // ── Section: Tools ──────────────────────────────────────────────────
             Text(
                 "Developer Tools",
@@ -154,7 +194,7 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.titleMedium
             )
             Text(
-                "SignalGate Pulse v1.0.0",
+                "SignalGate Pulse v${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.bodyMedium
             )
             Text(

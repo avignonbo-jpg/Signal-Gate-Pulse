@@ -23,7 +23,7 @@ import org.koin.androidx.compose.koinViewModel
  * BlockAllowListScreen — Phase 4.2 (Contract §4 L7).
  *
  * Was `Text("Block / Allow List — Coming Soon")` in NavGraph.kt. Built
- * against BlockedNumbersViewModel / BlocklistRepository per the
+ * against BlockedNumbersViewModel / SecurityRuleRepository per the
  * Production-Readiness Procedure's own acceptance criteria: search, filter
  * by BLOCK/ALLOW, manual add, and delete — all backed by the user's own
  * MANUAL-source rules, not the aggregate of every synced source. Sheet

@@ -7,8 +7,8 @@
 > `test/sqlcipher-4.6.1-candidate` and are not updated automatically. The rules (AC-xxx)
 > are binding; the statuses (COMPLIANT / NON-COMPLIANT) are a snapshot. Current status
 > is recorded by `PROJECT_LEDGER.md` entries and the "Changes since snapshot" section of
-> `Source-Of-Truth.md`. The approved screening-failure policy still lives in
-> `CONTRACT-CLAUSE-SECURITY-FAILURE.md` until it is merged here (see `Build-Plan.md`).
+> `Source-Of-Truth.md`. The approved screening-failure policy is merged here as
+> AC-PRN-006..008; `CONTRACT-CLAUSE-SECURITY-FAILURE.md` remains its source record.
 
 ## Document control
 
@@ -51,6 +51,24 @@ Security-first, least privilege, secure by default, fail closed, privacy by desi
 - Verification: Custom lint/Konsist rule + log-capture instrumented test
 - Owner layer: All layers
 - Severity: Blocker
+
+**AC-PRN-006** — MUST: Every screening failure MUST produce exactly one Telecom response before any audit, notification or haptic work, and that response MUST ring through.
+- Rationale: A failure is unverified evidence; blocking on it could silence a legitimate call with no recourse.
+- Verification: Unit tests (ScreeningServiceDeadlineTest, ScreeningServiceCallResponseMappingTest)
+- Owner layer: Platform
+- Severity: Blocker
+
+**AC-PRN-007** — MUST: A screening failure MUST request an audit record and MUST NOT be reported as ALLOW or CLEAN_UNKNOWN.
+- Rationale: A silent failure hides a broken control.
+- Verification: Unit tests (CallScreeningEngineSecurityFailureTest, ScreeningServiceDeadlineTest, ScreeningDecisionConsequencesTest)
+- Owner layer: Domain/Platform
+- Severity: Blocker
+
+**AC-PRN-008** — MUST NOT: A screening failure MUST NOT produce a review card, notification or haptic.
+- Rationale: Failure is not a verdict on the caller and needs no user alert.
+- Verification: Unit test (ScreeningDecisionConsequencesTest)
+- Owner layer: Domain
+- Severity: High
 
 ## 2. Threat model
 
@@ -115,7 +133,7 @@ Controls are mapped per rule in Appendix B. MASTG alignment is stated at test-ca
 
 **AC-THR-002** — MUST: Every remotely fetched source MUST have a documented abuse case and a malformed-input test.
 - Rationale: Remote data is the main injection path.
-- Verification: Unit tests (SecureCsvParserLimitTest, SourceRecordValidatorTest, DataSyncEngineXlsxLimitTest)
+- Verification: Unit tests (SecureCsvParserLimitTest, SourceRecordValidatorTest, SourceSnapshotLimitTest)
 - Owner layer: Data
 - Severity: High
 
@@ -709,7 +727,7 @@ Controls are mapped per rule in Appendix B. MASTG alignment is stated at test-ca
 
 ## Appendix A. Gap register
 
-Totals: 101 rules; 42 COMPLIANT, 27 NON-COMPLIANT, 32 BLOCKED-ON-VERIFICATION. Statements are factual; no remediation is given here.
+Totals: 104 rules; 45 COMPLIANT, 27 NON-COMPLIANT, 32 BLOCKED-ON-VERIFICATION. Statements are factual; no remediation is given here.
 
 | Rule | Status | Evidence IDs |
 |---|---|---|
@@ -718,6 +736,9 @@ Totals: 101 rules; 42 COMPLIANT, 27 NON-COMPLIANT, 32 BLOCKED-ON-VERIFICATION. S
 | AC-PRN-003 | COMPLIANT | K-119, K-009, SCR-008 |
 | AC-PRN-004 | COMPLIANT | S6 application attributes, SEC-007 |
 | AC-PRN-005 | NON-COMPLIANT | SEC-010, SEC-011 |
+| AC-PRN-006 | COMPLIANT | SCR-002, SCR-004, SCR-005 |
+| AC-PRN-007 | COMPLIANT | SCR-002, SCR-004, SCR-005 |
+| AC-PRN-008 | COMPLIANT | SCR-002, SCR-004, K-120 |
 | AC-THR-001 | BLOCKED-ON-VERIFICATION | S15 (nested docs only); NV-008, NV-012 |
 | AC-THR-002 | COMPLIANT | K-109, K-111, K-121, K-032 |
 | AC-THR-003 | COMPLIANT | K-105, K-128, K-129, K-114, K-123 |
@@ -824,8 +845,11 @@ Totals: 101 rules; 42 COMPLIANT, 27 NON-COMPLIANT, 32 BLOCKED-ON-VERIFICATION. S
 | AC-PRN-003 | MASVS-CODE-4 | Unit test (CallScreeningEngineDecisionMatrixTest) | pulse-ci: unit tests |
 | AC-PRN-004 | MASVS-PLATFORM-1 | Manifest lint + manual review | pulse-ci: lintPulseDebug |
 | AC-PRN-005 | MASVS-STORAGE-2 / MASVS-PRIVACY-1 | Custom lint/Konsist rule + log-capture instrumented test | none today |
+| AC-PRN-006 | MASVS-CODE-4 | Unit tests (ScreeningServiceDeadlineTest, ScreeningServiceCallResponseMappingTest) | pulse-ci: unit tests |
+| AC-PRN-007 | MASVS-CODE-4 | Unit tests (CallScreeningEngineSecurityFailureTest, ScreeningServiceDeadlineTest, ScreeningDecisionConsequencesTest) | pulse-ci: unit tests |
+| AC-PRN-008 | MASVS-CODE-4 | Unit test (ScreeningDecisionConsequencesTest) | pulse-ci: unit tests |
 | AC-THR-001 | MASVS-ARCH (informative) | Manual review in PR template; CI check that the file changed when manifest/network config changed | none today |
-| AC-THR-002 | MASVS-CODE-4 | Unit tests (SecureCsvParserLimitTest, SourceRecordValidatorTest, DataSyncEngineXlsxLimitTest) | pulse-ci: unit tests |
+| AC-THR-002 | MASVS-CODE-4 | Unit tests (SecureCsvParserLimitTest, SourceRecordValidatorTest, SourceSnapshotLimitTest) | pulse-ci: unit tests |
 | AC-THR-003 | MASVS-CODE-4 | Unit tests | pulse-ci: unit tests |
 | AC-LAY-001 | MASVS-CODE-4 | Konsist/ArchUnit-style test + CI architecture-drift script | pulse-ci: architecture drift |
 | AC-LAY-002 | MASVS-CODE-4 | Gradle check: settings.gradle module list + dependency-analysis plugin | none today |

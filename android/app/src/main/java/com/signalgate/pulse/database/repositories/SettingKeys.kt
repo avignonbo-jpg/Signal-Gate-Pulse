@@ -59,11 +59,36 @@ object SettingKeys {
  * CONSERVATIVE/BALANCED/AGGRESSIVE correspond to the onboarding copy's "low" /
  * "medium" / and the highest of the three sensitivity settings.
  */
-enum class HeuristicsMode(val key: String, val label: String, val riskThreshold: Int?) {
-    OFF("OFF", "Off", null),
-    CONSERVATIVE("CONSERVATIVE", "Low (Conservative)", 70),
-    BALANCED("BALANCED", "Medium (Balanced)", 55),
-    AGGRESSIVE("AGGRESSIVE", "High (Aggressive)", 40);
+enum class HeuristicsMode(
+    val key: String,
+    val label: String,
+    val riskThreshold: Int?,
+    val description: String
+) {
+    OFF(
+        "OFF",
+        "Off",
+        null,
+        "Heuristics disabled. Only known allow/block-list matches are screened."
+    ),
+    CONSERVATIVE(
+        "CONSERVATIVE",
+        "Low (Conservative)",
+        70,
+        "Flags only the highest-risk borderline calls. Fewest false positives."
+    ),
+    BALANCED(
+        "BALANCED",
+        "Medium (Balanced)",
+        55,
+        "Recommended default. A reasonable balance of coverage and accuracy."
+    ),
+    AGGRESSIVE(
+        "AGGRESSIVE",
+        "High (Aggressive)",
+        40,
+        "Flags more borderline calls for review. Catches more spam, at the cost of more false positives."
+    );
 
     companion object {
         val DEFAULT = BALANCED

@@ -3,6 +3,28 @@ apply plugin: 'kotlin-android'
 apply plugin: 'kotlin-parcelize'
 apply plugin: 'com.google.devtools.ksp'
 
+// Release numbering (D-6): Git tag for versionName, CI run counter for versionCode.
+// A release tag and an explicit SIGNALGATE_VERSION_NAME must agree.
+def configuredVersionName = System.getenv("SIGNALGATE_VERSION_NAME")?.trim()
+def githubRefType = System.getenv("GITHUB_REF_TYPE")?.trim()
+def githubRefName = System.getenv("GITHUB_REF_NAME")?.trim()
+def tagVersionName = (githubRefType == "tag" ? githubRefName : null)
+        ?.replaceFirst(/^v/, "")
+        ?.replaceFirst(/^release-/, "")
+        ?.takeIf { it ==~ /\d+\.\d+\.\d+/ }
+if (configuredVersionName && tagVersionName && configuredVersionName != tagVersionName) {
+    throw new GradleException(
+        "Version mismatch: SIGNALGATE_VERSION_NAME=${configuredVersionName} but tag is ${tagVersionName}"
+    )
+}
+def resolvedVersionName = configuredVersionName ?: tagVersionName ?: "1.0.0"
+def configuredVersionCode = System.getenv("SIGNALGATE_VERSION_CODE")?.trim()
+        ?: System.getenv("GITHUB_RUN_NUMBER")?.trim()
+def resolvedVersionCode = configuredVersionCode ? configuredVersionCode.toInteger() : 1
+if (resolvedVersionCode <= 0) {
+    throw new GradleException("versionCode must be a positive integer, got ${resolvedVersionCode}")
+}
+
 android {
     namespace "com.signalgate.pulse"
     compileSdkVersion rootProject.ext.compileSdkVersion
@@ -12,8 +34,8 @@ android {
         applicationId "com.signalgate.multipoint"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0.0"
+        versionCode resolvedVersionCode
+        versionName resolvedVersionName
         vectorDrawables.useSupportLibrary = true
 
         // Was missing entirely — AGP silently fell back to the legacy

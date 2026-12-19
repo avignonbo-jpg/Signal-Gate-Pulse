@@ -5,15 +5,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.signalgate.pulse.data.security.BloomFilterEngine
 import com.signalgate.pulse.data.security.SecureCsvParser
+import com.signalgate.pulse.data.security.SourceRecordValidator
 import com.signalgate.pulse.database.SignalGateDatabase
 import com.signalgate.pulse.database.entities.SourceEntity
 import com.signalgate.pulse.database.entities.UnifiedEntryEntity
 import com.signalgate.pulse.database.repositories.DataSourceRepository
 import com.signalgate.pulse.database.repositories.SettingRepository
 import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -202,15 +200,28 @@ class SourceActivationTransactionTest {
         val sourceId = database.sourceDao().insertSource(
             SourceEntity(name = "CSV Federal", type = "FTC", pathOrUrl = "test")
         ).toInt()
-        val engine = DataSyncEngine(dataSourceRepository, SecureCsvParser())
-        val csv = "+15550000007\n+15550000008\n+15550000009\n"
+        val csv = "Caller ID Number\n402-382-7125\n+15550000008\n+15550000009\n"
+        val numbers = mutableListOf<String>()
+        SecureCsvParser().streamColumnByHeader(
+            ByteArrayInputStream(csv.toByteArray()),
+            "Caller ID Number"
+        ) { raw ->
+            SourceRecordValidator.canonicalizePhone(raw)?.let { numbers += it }
+        }
 
-        val result = engine.replaceCsvSnapshot(
-            inputStream = ByteArrayInputStream(csv.toByteArray()),
-            sourceId = sourceId,
-            securityRuleRepository = repository,
-            batchSize = 2
-        )
+        val result = repository.replaceSourceSnapshotBatched(sourceId) { emitBatch ->
+            numbers.chunked(2).forEach { batch ->
+                emitBatch(
+                    batch.map { number ->
+                        UnifiedEntryEntity(
+                            phoneNumber = number,
+                            action = "BLOCK",
+                            sourceId = sourceId
+                        )
+                    }
+                )
+            }
+        }
 
         assertTrue("CSV snapshot must be accepted", result is SnapshotActivationResult.Accepted)
         assertEquals(3, database.unifiedEntryDao().getEntryCountBySourceId(sourceId))
@@ -221,42 +232,47 @@ class SourceActivationTransactionTest {
     }
 
     @Test
-    fun xlsxBatches_areActivatedAsOneAuthoritativeSnapshot() = runBlocking {
+    fun batchedReplacement_replacesOldEntriesAndActivatesAtEnd() = runBlocking {
         val sourceId = database.sourceDao().insertSource(
-            SourceEntity(name = "XLSX Federal", type = "FTC", pathOrUrl = "test")
+            SourceEntity(name = "Batched Replacement Federal", type = "FTC", pathOrUrl = "test")
         ).toInt()
-        val engine = DataSyncEngine(dataSourceRepository, SecureCsvParser())
-        val xlsx = xlsxArchive(
-            "<worksheet><sheetData>" +
-                "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>phone</t></is></c></row>" +
-                "<row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>+15550000010</t></is></c></row>" +
-                "<row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>+15550000011</t></is></c></row>" +
-                "<row r=\"4\"><c r=\"A4\" t=\"inlineStr\"><is><t>+15550000012</t></is></c></row>" +
-                "</sheetData></worksheet>"
+        val oldEntry = UnifiedEntryEntity(
+            phoneNumber = "+15550000010",
+            action = "BLOCK",
+            sourceId = sourceId
         )
+        database.unifiedEntryDao().insertEntry(oldEntry)
+        dataSourceRepository.rehydrateBloomFilters()
 
-        val result = engine.replaceXlsxSnapshot(
-            inputStream = ByteArrayInputStream(xlsx),
-            sourceId = sourceId,
-            securityRuleRepository = repository,
-            batchSize = 2
-        )
+        val result = repository.replaceSourceSnapshotBatched(sourceId) { emitBatch ->
+            emitBatch(
+                listOf(
+                    UnifiedEntryEntity(
+                        phoneNumber = "+15550000011",
+                        action = "BLOCK",
+                        sourceId = sourceId
+                    )
+                )
+            )
+            emitBatch(
+                listOf(
+                    UnifiedEntryEntity(
+                        phoneNumber = "+15550000012",
+                        action = "BLOCK",
+                        sourceId = sourceId
+                    )
+                )
+            )
+        }
 
-        assertTrue("XLSX snapshot must be accepted", result is SnapshotActivationResult.Accepted)
-        assertEquals(3, database.unifiedEntryDao().getEntryCountBySourceId(sourceId))
+        assertTrue("batched replacement must be accepted", result is SnapshotActivationResult.Accepted)
+        assertEquals(2, database.unifiedEntryDao().getEntryCountBySourceId(sourceId))
+        assertTrue("old entry must be removed", database.unifiedEntryDao().findEntriesBySourceId(sourceId).none { it.phoneNumber == oldEntry.phoneNumber })
         assertEquals(
             SourceLifecycleState.HEALTHY.name,
             database.sourceDao().getSourceById(sourceId)!!.lifecycleState
         )
-    }
-
-    private fun xlsxArchive(sheetXml: String): ByteArray {
-        val output = ByteArrayOutputStream()
-        ZipOutputStream(output).use { zip ->
-            zip.putNextEntry(ZipEntry("xl/worksheets/sheet1.xml"))
-            zip.write(sheetXml.toByteArray())
-            zip.closeEntry()
-        }
-        return output.toByteArray()
+        assertEquals("ALLOW", dataSourceRepository.getCallDecision(oldEntry.phoneNumber).action)
+        assertEquals("BLOCK", dataSourceRepository.getCallDecision("+15550000012").action)
     }
 }

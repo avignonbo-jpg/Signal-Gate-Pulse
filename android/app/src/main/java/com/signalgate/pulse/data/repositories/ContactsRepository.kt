@@ -9,8 +9,9 @@ import kotlinx.coroutines.withContext
 /**
  * Repository boundary for the platform ContactsProvider.
  *
- * The ViewModel owns presentation state; this class owns the Binder/provider
- * query, cursor lifecycle, background dispatcher, and phone-number shaping.
+ * The ViewModel owns permission checks, user-facing errors and presentation state.
+ * This class owns the provider query, cursor lifecycle, background dispatcher and
+ * phone-number shaping. Provider exceptions propagate to the ViewModel.
  */
 class ContactsRepository(private val context: Context) {
 
@@ -29,10 +30,11 @@ class ContactsRepository(private val context: Context) {
 
         cursor?.use {
             val nameIndex = it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
-            val numberIndex = it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+            val rawNumberIndex = it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+            if (nameIndex < 0 || rawNumberIndex < 0) return@use
             while (it.moveToNext()) {
                 val name = it.getString(nameIndex) ?: continue
-                val number = it.getString(numberIndex) ?: continue
+                val number = it.getString(rawNumberIndex) ?: continue
                 val normalized = normalizeNumber(number)
                 if (normalized.isNotBlank()) {
                     result.add(ContactItem(name, number, normalized))

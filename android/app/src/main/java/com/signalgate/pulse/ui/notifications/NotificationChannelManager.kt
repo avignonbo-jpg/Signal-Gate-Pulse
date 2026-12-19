@@ -8,10 +8,9 @@ import timber.log.Timber
 /**
  * NotificationChannelManager — Phase 4.8.
  *
- * Central channel registry, called from MainApplication.onCreate() during startup.
- * SignalGateCallScreeningService also re-registers BLOCKED_CALL_REVIEW immediately
- * before posting; keep that duplicate definition aligned with this one.
- * Re-registering an existing channel ID is a safe no-op — user settings preserved.
+ * Central channel registry and the single owner of channel definitions, called
+ * from MainApplication.onCreate() during startup. SignalGateCallScreeningService
+ * only posts to these channel IDs; it must not create its own duplicate channel.
  *
  * BLOCKED_CALL_REVIEW: HIGH — Tier 3 heuristic blocks. User needs prompt visibility
  *   for false-positive recovery. Sound/vibration off (call just ended).

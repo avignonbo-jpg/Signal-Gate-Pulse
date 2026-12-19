@@ -6,6 +6,12 @@ import com.signalgate.pulse.database.entities.CallLogEntry
 import kotlinx.coroutines.flow.Flow
 
 class CallLogRepository(private val callLogDao: CallLogDao) {
+    companion object {
+        const val RETENTION_DAYS = 30
+        const val MAX_ROWS = 500
+        const val RETENTION_WINDOW_MS = RETENTION_DAYS * 24L * 60L * 60L * 1000L
+    }
+
     val allLogsFlow: Flow<List<CallLogEntry>> = callLogDao.getRecentCalls(100)
 
     /**
@@ -24,6 +30,13 @@ class CallLogRepository(private val callLogDao: CallLogDao) {
             normalizedPhoneNumber = SanitizationEngine.sanitizePhoneNumber(entry.normalizedPhoneNumber)
         )
         callLogDao.insertCallLog(sanitized)
+        enforceRetention()
+    }
+
+    /** Enforces the owner-selected retention window: 30 days and at most 500 rows. */
+    suspend fun enforceRetention(now: Long = System.currentTimeMillis()) {
+        callLogDao.deleteOldCallLogs(now - RETENTION_WINDOW_MS)
+        callLogDao.trimCallLogs(MAX_ROWS)
     }
 
     suspend fun getCallsByPhoneNumber(phoneNumber: String): List<CallLogEntry> {

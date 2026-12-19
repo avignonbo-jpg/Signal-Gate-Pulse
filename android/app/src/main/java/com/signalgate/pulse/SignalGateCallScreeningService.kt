@@ -1,7 +1,6 @@
 @file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 package com.signalgate.pulse
 
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -20,6 +19,7 @@ import com.signalgate.pulse.logic.CallScreeningEngine
 import com.signalgate.pulse.logic.ScreeningAction
 import com.signalgate.pulse.logic.NotificationPolicy
 import com.signalgate.pulse.logic.ScreeningDecision
+import com.signalgate.pulse.ui.notifications.NotificationChannelManager
 import com.signalgate.pulse.ui.notifications.PulseHapticsController
 import com.signalgate.pulse.ui.notifications.PulseTriggerLimiter
 import kotlinx.coroutines.CoroutineScope
@@ -60,7 +60,7 @@ class SignalGateCallScreeningService : TelecomCallScreeningService() {
 
     companion object {
         private const val TAG = "SignalGateScreening"
-        const val BLOCKED_CALL_CHANNEL_ID   = "blocked_call_review"
+        const val BLOCKED_CALL_CHANNEL_ID = NotificationChannelManager.CHANNEL_BLOCKED_CALL_REVIEW
         const val BLOCKED_CALL_CHANNEL_NAME = "Blocked Call Review"
     }
 
@@ -96,32 +96,44 @@ class SignalGateCallScreeningService : TelecomCallScreeningService() {
 
         launch {
             executeScreeningSafely(phoneNumber, onSecurityFailure) {
-                // Resolve dependencies before the measured decision begins, but keep
-                // all post-response work behind the explicit service-owned scope.
-                val engine = screeningEngine
-                val auditRepository = callLogRepository
-                val reviewRepository = pendingCardRepository
-                pulseHapticsController
-                pulseTriggerLimiter
-                StartupDiagnostics.mark(StartupDiagnostics.Event.SCREENING_DEPENDENCIES_READY)
-                StartupDiagnostics.mark(StartupDiagnostics.Event.SCREENING_DECISION_ENGINE_READY)
-                StartupDiagnostics.mark(StartupDiagnostics.Event.SCREENING_DECISION_BEGIN)
+                // The whole timed path owns startup readiness, Koin dependency
+                // resolution, and the decision, so none of it escapes the 3.5 s budget.
+                withTimeout(StartupCoordinator.DECISION_BUDGET_MS) {
+                    val databaseReady = StartupCoordinator.awaitDatabaseReady()
+                    check(databaseReady) { "Database initialization did not complete" }
 
-                processScreeningCall(
-                    phoneNumber = phoneNumber,
-                    details = details,
-                    engine = engine,
-                    respond = respond,
-                    persist = { callInfo, decision ->
-                        executeDecisionConsequences(
-                            callInfo = callInfo,
-                            decision = decision,
-                            callLogRepository = auditRepository,
-                            pendingCardRepository = reviewRepository
-                        )
-                    },
-                    dispatchUx = ::dispatchDecisionUx
-                )
+                    val engine = screeningEngine
+                    val auditRepository = callLogRepository
+                    val reviewRepository = pendingCardRepository
+                    val hapticsController = pulseHapticsController
+                    val triggerLimiter = pulseTriggerLimiter
+                    StartupDiagnostics.mark(StartupDiagnostics.Event.SCREENING_DEPENDENCIES_READY)
+                    StartupDiagnostics.mark(StartupDiagnostics.Event.SCREENING_DECISION_ENGINE_READY)
+                    StartupDiagnostics.mark(StartupDiagnostics.Event.SCREENING_DECISION_BEGIN)
+
+                    processScreeningCall(
+                        phoneNumber = phoneNumber,
+                        details = details,
+                        engine = engine,
+                        respond = respond,
+                        persist = { callInfo, decision ->
+                            executeDecisionConsequences(
+                                callInfo = callInfo,
+                                decision = decision,
+                                callLogRepository = auditRepository,
+                                pendingCardRepository = reviewRepository
+                            )
+                        },
+                        dispatchUx = { callInfo, decision ->
+                            dispatchDecisionUx(
+                                callInfo = callInfo,
+                                decision = decision,
+                                hapticsController = hapticsController,
+                                triggerLimiter = triggerLimiter
+                            )
+                        }
+                    )
+                }
             }
         }
     }
@@ -168,7 +180,7 @@ class SignalGateCallScreeningService : TelecomCallScreeningService() {
         responseFactory: (ScreeningAction) -> CallResponse = ::toCallResponse,
         screen: suspend () -> CallInfo = { engine.screenCall(phoneNumber, details) }
     ) {
-        val callInfo = withTimeout(3_500) { screen() }
+        val callInfo = withTimeout(StartupCoordinator.DECISION_BUDGET_MS) { screen() }
         val decision = callInfo.screeningDecision
 
         // Telecom response is the deadline-critical operation. It deliberately
@@ -315,29 +327,31 @@ class SignalGateCallScreeningService : TelecomCallScreeningService() {
      */
     private fun dispatchDecisionUx(
         callInfo: CallInfo,
-        decision: ScreeningDecision
+        decision: ScreeningDecision,
+        hapticsController: PulseHapticsController,
+        triggerLimiter: PulseTriggerLimiter
     ) {
         when (decision.notificationPolicy) {
             NotificationPolicy.BLOCK_REVIEW -> {
-                if (pulseTriggerLimiter.shouldDispatchNotification(
+                if (triggerLimiter.shouldDispatchNotification(
                         NotificationPolicy.BLOCK_REVIEW,
                         callInfo.normalizedPhoneNumber
                     )
                 ) {
                     fireBlockedCallNotification(callInfo)
                 }
-                pulseHapticsController.dispatch(decision.hapticPolicy)
+                hapticsController.dispatch(decision.hapticPolicy)
             }
             NotificationPolicy.REVIEW_AVAILABLE -> {
                 // Notification and haptic share one cooldown decision so they are
                 // co-throttled and never present inconsistent review UX.
-                if (pulseTriggerLimiter.shouldDispatchNotification(
+                if (triggerLimiter.shouldDispatchNotification(
                         NotificationPolicy.REVIEW_AVAILABLE,
                         callInfo.normalizedPhoneNumber
                     )
                 ) {
                     fireReviewAvailableNotification(callInfo)
-                    pulseHapticsController.dispatch(decision.hapticPolicy)
+                    hapticsController.dispatch(decision.hapticPolicy)
                 }
             }
             NotificationPolicy.NONE -> Unit
@@ -398,7 +412,6 @@ class SignalGateCallScreeningService : TelecomCallScreeningService() {
     private fun fireBlockedCallNotification(callInfo: CallInfo) {
         val context = applicationContext
         val notificationId = callInfo.normalizedPhoneNumber.hashCode()
-        createBlockedCallChannel(context)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(notificationId, buildBlockedCallNotification(context, callInfo))
     }
@@ -456,7 +469,6 @@ class SignalGateCallScreeningService : TelecomCallScreeningService() {
     private fun fireReviewAvailableNotification(callInfo: CallInfo) {
         val context = applicationContext
         val notificationId = callInfo.normalizedPhoneNumber.hashCode()
-        createBlockedCallChannel(context)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(notificationId, buildReviewAvailableNotification(context, callInfo))
     }
@@ -506,18 +518,4 @@ class SignalGateCallScreeningService : TelecomCallScreeningService() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .build()
 
-    private fun createBlockedCallChannel(context: Context) {
-        val channel = NotificationChannel(
-            BLOCKED_CALL_CHANNEL_ID,
-            BLOCKED_CALL_CHANNEL_NAME,
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = "Review calls blocked by SignalGate Pulse"
-            setShowBadge(true)
-            enableVibration(false)
-            setSound(null, null)
-        }
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(channel)
-    }
 }

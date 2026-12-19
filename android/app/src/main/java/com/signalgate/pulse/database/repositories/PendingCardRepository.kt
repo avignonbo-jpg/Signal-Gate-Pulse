@@ -30,11 +30,13 @@ class PendingCardRepository(private val pendingCardDao: PendingCardDao) {
     suspend fun dismissCard(cardId: Int) {
         require(cardId > 0) { "Invalid cardId" }
         pendingCardDao.dismissCard(cardId)
+        pendingCardDao.deleteAllDismissed()
     }
 
     suspend fun dismissByPhoneNumber(phoneNumber: String) {
         val normalized = phoneNumber.replace(Regex("[^0-9+]"), "")
         pendingCardDao.dismissByPhoneNumber(normalized)
+        pendingCardDao.deleteAllDismissed()
     }
 
     suspend fun deleteAll() {

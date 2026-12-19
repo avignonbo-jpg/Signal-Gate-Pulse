@@ -3,6 +3,7 @@ package com.signalgate.pulse.logic
 import com.signalgate.pulse.data.security.SecureCsvParser
 import com.signalgate.pulse.data.security.SnapshotSanityValidator
 import com.signalgate.pulse.database.entities.SourceEntity
+import com.signalgate.pulse.database.entities.SyncHistoryEntry
 import com.signalgate.pulse.database.repositories.DataSourceRepository
 import com.signalgate.pulse.database.repositories.SyncHistoryRepository
 import com.signalgate.pulse.ui.screens.MainDispatcherRule
@@ -30,7 +31,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -181,19 +184,35 @@ class ReliableSourceManagerSyncStateTest {
             assertFalse(fixture.manager.isSyncing.first())
         }
 
+    @Test
+    fun failedSync_recordsSyncHistory(): Unit = runTest(mainDispatcherRule.dispatcher) {
+        val fixture = newFixture(ControlledTransport().client)
+        whenever(fixture.dataSourceRepository.getSourceById(FTC_SOURCE.id)).thenReturn(FTC_SOURCE)
+
+        val result = fixture.manager.syncSource(FTC_SOURCE.id)
+
+        assertFalse(result.success)
+        val captor = argumentCaptor<SyncHistoryEntry>()
+        verify(fixture.syncHistoryRepository).insertSyncHistory(captor.capture())
+        assertEquals(FTC_SOURCE.id, captor.firstValue.sourceId)
+        assertEquals("FAILED", captor.firstValue.status)
+        assertTrue(captor.firstValue.errorMessage != null)
+    }
+
     private suspend fun newFixture(client: OkHttpClient): Fixture {
         val dataSourceRepository = mock<DataSourceRepository>()
         val securityRuleRepository = mock<SecurityRuleRepository>()
+        val syncHistoryRepository = mock<SyncHistoryRepository>()
         whenever(securityRuleRepository.beginSourceSync(any())).thenReturn(1L)
         val manager = ReliableSourceManager(
             dataSourceRepository = dataSourceRepository,
             securityRuleRepository = securityRuleRepository,
-            syncHistoryRepository = mock<SyncHistoryRepository>(),
+            syncHistoryRepository = syncHistoryRepository,
             secureCsvParser = mock<SecureCsvParser>(),
             snapshotSanityValidator = mock<SnapshotSanityValidator>(),
             httpClient = client
         )
-        return Fixture(manager, dataSourceRepository)
+        return Fixture(manager, dataSourceRepository, syncHistoryRepository)
     }
 
     private fun TestScope.observe(flow: Flow<Boolean>): CopyOnWriteArrayList<Boolean> {
@@ -206,7 +225,8 @@ class ReliableSourceManagerSyncStateTest {
 
     private data class Fixture(
         val manager: ReliableSourceManager,
-        val dataSourceRepository: DataSourceRepository
+        val dataSourceRepository: DataSourceRepository,
+        val syncHistoryRepository: SyncHistoryRepository
     )
 
     private class RequestGate {

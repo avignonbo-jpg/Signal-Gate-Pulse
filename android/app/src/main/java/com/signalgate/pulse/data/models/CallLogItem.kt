@@ -1,6 +1,6 @@
 package com.signalgate.pulse.data.models
 
-enum class CallType { INCOMING, OUTGOING, BLOCKED, SPAM }
+enum class CallType { INCOMING, OUTGOING, BLOCKED, SPAM, SECURITY_FAILURE }
 
 data class CallLogItem(
     val id: String,

@@ -2,6 +2,7 @@ package com.signalgate.pulse
 
 import android.os.Bundle
 import android.view.ViewTreeObserver
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
@@ -28,6 +29,13 @@ class MainActivity : ComponentActivity() {
         splashScreen.setKeepOnScreenCondition { !AppReadiness.isReady.value }
 
         super.onCreate(savedInstanceState)
+
+        // Prevent call data and app screens from appearing in recents screenshots
+        // or screen recordings.
+        window.setFlags(
+            WindowManager.LayoutParams.FLAG_SECURE,
+            WindowManager.LayoutParams.FLAG_SECURE
+        )
 
         window.decorView.viewTreeObserver.addOnDrawListener(object : ViewTreeObserver.OnDrawListener {
             private var recorded = false

@@ -1090,16 +1090,7 @@ private fun ProtectionLevelOption(
     selected: Boolean,
     onSelect: () -> Unit
 ) {
-    val subtitle = when (mode) {
-        HeuristicsMode.OFF ->
-            "Heuristics disabled. Only known allow/block-list matches are screened."
-        HeuristicsMode.CONSERVATIVE ->
-            "Flags only the highest-risk borderline calls. Fewest false positives."
-        HeuristicsMode.BALANCED ->
-            "Recommended default. A reasonable balance of coverage and accuracy."
-        HeuristicsMode.AGGRESSIVE ->
-            "Flags more borderline calls for review. Catches more spam, at the cost of more false positives."
-    }
+    val subtitle = mode.description
     Surface(
         onClick = onSelect,
         shape = RoundedCornerShape(14.dp),

@@ -9,7 +9,6 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.signalgate.pulse.logic.DataSyncEngine
 import com.signalgate.pulse.logic.ReliableSourceManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +32,6 @@ class CommunitySyncWorker(
 ) : CoroutineWorker(context, params), KoinComponent {
 
     private val reliableSourceManager: ReliableSourceManager by inject()
-    private val dataSyncEngine: DataSyncEngine by inject()
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         Timber.i("CommunitySyncWorker started")

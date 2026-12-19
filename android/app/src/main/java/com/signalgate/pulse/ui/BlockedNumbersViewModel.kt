@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.signalgate.pulse.data.security.SanitizationEngine
 import com.signalgate.pulse.database.entities.UnifiedEntryEntity
-import com.signalgate.pulse.database.repositories.BlocklistRepository
+import com.signalgate.pulse.logic.SecurityRuleRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,12 +21,11 @@ import timber.log.Timber
  * through DataSourceRepository.getAllEntries() (every entry from every
  * source, filtered client-side to action == "BLOCK") and had no way to add,
  * remove, search, or view ALLOW rules. Per the procedure's own to-do this is
- * rewritten against BlocklistRepository, which is scoped to the user's own
- * MANUAL-source rules — the correct data for a screen the user edits
- * directly — and now supports both BLOCK and ALLOW entries, free-text
- * search, and add/delete.
+ * rewritten against SecurityRuleRepository's manual user rules — the correct
+ * data for a screen the user edits directly — and now supports both BLOCK and
+ * ALLOW entries, free-text search, and add/delete.
  */
-class BlockedNumbersViewModel(private val repository: BlocklistRepository) : ViewModel() {
+class BlockedNumbersViewModel(private val repository: SecurityRuleRepository) : ViewModel() {
 
     enum class Filter { ALL, BLOCKED, ALLOWED }
 
@@ -102,11 +101,11 @@ class BlockedNumbersViewModel(private val repository: BlocklistRepository) : Vie
      * Validates and adds a manual rule. [action] must be "BLOCK" or "ALLOW".
      * The phone number is run through SanitizationEngine here (needed for the
      * digit-count validation below — sanitizePhoneNumber is idempotent, so
-     * BlocklistRepository re-applying it internally is harmless).
+     * DataSourceRepository re-applying it internally is harmless).
      *
      * Security fix (audit finding): [reason] is intentionally passed through
-     * RAW, not pre-sanitized here. BlocklistRepository.addBlockRule()/addAllowRule()
-     * now own sanitizeTextField() for this field, since sanitizeTextField() is
+     * RAW, not pre-sanitized here. SecurityRuleRepository.addManualBlock()/
+     * addManualAllow() now own sanitizeTextField() for this field, since sanitizeTextField() is
      * NOT idempotent (its SQL quote-escaping doubles up on repeat application) —
      * sanitizing it both here and in the repository would corrupt any reason
      * containing a quote. Applying it exactly once, at the repository's entity
@@ -132,9 +131,9 @@ class BlockedNumbersViewModel(private val repository: BlocklistRepository) : Vie
         viewModelScope.launch {
             try {
                 if (action == "BLOCK") {
-                    repository.addBlockRule(cleanNumber, reasonOrDefault)
+                    repository.addManualBlock(cleanNumber, reasonOrDefault)
                 } else {
-                    repository.addAllowRule(cleanNumber, reasonOrDefault)
+                    repository.addManualAllow(cleanNumber, reasonOrDefault)
                 }
                 _formError.value = null
                 _isAddSheetVisible.value = false

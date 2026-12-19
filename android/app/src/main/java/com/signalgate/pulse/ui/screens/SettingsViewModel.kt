@@ -14,6 +14,7 @@ package com.signalgate.pulse.ui.screens
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.signalgate.pulse.database.repositories.HeuristicsMode
 import com.signalgate.pulse.database.repositories.SettingKeys
 import com.signalgate.pulse.database.repositories.SettingRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,13 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * SettingsViewModel — owns shield-color persistence for SettingsScreen.
- *
- * Created under Step 2.6 specifically to migrate shield_red/green/blue off
- * SharedPreferences onto SettingEntry via SettingRepository. As a byproduct,
- * this also resolves half of Phase 0's FLAG-1 ("SettingsScreen has no owning
- * ViewModel") — the other half (TelemetryViewModel's orphan-screen problem)
- * is a separate, already-scoped rename/relocate PR, not addressed here.
+ * SettingsViewModel — owns shield-color and protection-level persistence for SettingsScreen.
  *
  * UI -> ViewModel -> SettingRepository -> DAO: SettingsScreen never touches
  * SharedPreferences, SettingRepository, or SettingDao directly.
@@ -53,14 +48,17 @@ class SettingsViewModel(
     private val _shieldBlue = MutableStateFlow(DEFAULT_BLUE)
     val shieldBlue = _shieldBlue.asStateFlow()
 
+    private val _heuristicsMode = MutableStateFlow(HeuristicsMode.DEFAULT)
+    val heuristicsMode = _heuristicsMode.asStateFlow()
+
     private val _saveConfirmed = MutableStateFlow(false)
     val saveConfirmed = _saveConfirmed.asStateFlow()
 
     init {
-        loadShieldColor()
+        loadSettings()
     }
 
-    private fun loadShieldColor() {
+    private fun loadSettings() {
         viewModelScope.launch {
             _shieldRed.value = settingRepository.getSettingValue(SettingKeys.SHIELD_RED)
                 ?.toIntOrNull() ?: DEFAULT_RED
@@ -68,6 +66,9 @@ class SettingsViewModel(
                 ?.toIntOrNull() ?: DEFAULT_GREEN
             _shieldBlue.value = settingRepository.getSettingValue(SettingKeys.SHIELD_BLUE)
                 ?.toIntOrNull() ?: DEFAULT_BLUE
+            _heuristicsMode.value = HeuristicsMode.fromKey(
+                settingRepository.getSettingValue(SettingKeys.HEURISTICS_MODE)
+            )
         }
     }
 
@@ -88,6 +89,14 @@ class SettingsViewModel(
             settingRepository.setSetting(SettingKeys.SHIELD_GREEN, _shieldGreen.value.toString())
             settingRepository.setSetting(SettingKeys.SHIELD_BLUE, _shieldBlue.value.toString())
             _saveConfirmed.value = true
+        }
+    }
+
+    /** Saves the gray-zone protection level; CallScreeningEngine reads it on every call. */
+    fun setHeuristicsMode(mode: HeuristicsMode) {
+        _heuristicsMode.value = mode
+        viewModelScope.launch {
+            settingRepository.setSetting(SettingKeys.HEURISTICS_MODE, mode.key)
         }
     }
 

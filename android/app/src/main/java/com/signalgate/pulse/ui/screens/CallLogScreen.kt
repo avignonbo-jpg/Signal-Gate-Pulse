@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.signalgate.pulse.ui.RecentCallsViewModel
+import com.signalgate.pulse.ui.callLogDecisionLabel
 import com.signalgate.pulse.ui.components.GlassmorphicCard
 import com.signalgate.pulse.ui.theme.*
 import org.koin.androidx.compose.koinViewModel
@@ -75,7 +76,11 @@ fun CallLogScreen(
                                     "SCREEN" -> NeonOrange
                                     else -> TextSecondary
                                 }
-                                Text(log.decision, color = typeColor, fontSize = 14.sp)
+                                Text(
+                                    callLogDecisionLabel(log.decision, log.spamStatus),
+                                    color = typeColor,
+                                    fontSize = 14.sp
+                                )
                                 
                                 log.confidence?.let { confidence ->
                                     if (confidence > 0) {

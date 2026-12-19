@@ -5,6 +5,7 @@ import com.signalgate.pulse.data.security.ArtifactAuthenticityVerifier
 import com.signalgate.pulse.data.security.SnapshotSanityValidator
 import com.signalgate.pulse.data.security.SourceRecordValidator
 import com.signalgate.pulse.database.entities.SourceEntity
+import com.signalgate.pulse.database.entities.SyncHistoryEntry
 import com.signalgate.pulse.database.entities.UnifiedEntryEntity
 import com.signalgate.pulse.database.repositories.DataSourceRepository
 import com.signalgate.pulse.database.repositories.SyncHistoryRepository
@@ -321,6 +322,13 @@ class ReliableSourceManager(
             )
 
             val totalDurationMs = System.currentTimeMillis() - syncStartMs
+            recordSyncHistory(
+                sourceId = sourceId,
+                status = "SUCCESS",
+                entriesAdded = inserted,
+                entriesRemoved = previousAcceptedCount,
+                duration = totalDurationMs
+            )
             Timber.tag(TAG).i(
                 "Sync complete: ${source.name} — $inserted entries, total_duration_ms=$totalDurationMs"
             )
@@ -337,6 +345,15 @@ class ReliableSourceManager(
                 )
             }
             val totalDurationMs = System.currentTimeMillis() - syncStartMs
+            sourceIdForFailure?.let { sourceId ->
+                recordSyncHistory(
+                    sourceId = sourceId,
+                    status = lifecycleFailureState(reason, hadAcceptedSnapshot).name,
+                    entriesAdded = 0,
+                    errorMessage = reason,
+                    duration = totalDurationMs
+                )
+            }
             Timber.tag(TAG).e(
                 e,
                 "Sync failed: ${source.name}, total_duration_ms=$totalDurationMs"
@@ -581,6 +598,34 @@ class ReliableSourceManager(
                     ?.toInt()
                 ?: dataSourceRepository.getSourceByName(source.name)?.id
         }
+
+    private suspend fun recordSyncHistory(
+        sourceId: Int,
+        status: String,
+        entriesAdded: Int,
+        entriesRemoved: Int = 0,
+        errorMessage: String? = null,
+        duration: Long
+    ) {
+        try {
+            syncHistoryRepository.insertSyncHistory(
+                SyncHistoryEntry(
+                    sourceId = sourceId,
+                    timestamp = System.currentTimeMillis(),
+                    status = status,
+                    entriesAdded = entriesAdded,
+                    entriesUpdated = 0,
+                    entriesRemoved = entriesRemoved,
+                    errorMessage = errorMessage,
+                    duration = duration
+                )
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            Timber.tag(TAG).w(e, "Failed to record sync history for source $sourceId")
+        }
+    }
 
     private fun lifecycleFailureState(
         reason: String,

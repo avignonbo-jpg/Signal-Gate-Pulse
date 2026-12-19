@@ -5,7 +5,6 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.signalgate.pulse.database.DatabaseInitializer
 import com.signalgate.pulse.database.SignalGateDatabase
-import com.signalgate.pulse.database.repositories.BlocklistRepository
 import com.signalgate.pulse.database.repositories.CallLogRepository
 import com.signalgate.pulse.database.repositories.DataSourceRepository
 import com.signalgate.pulse.database.repositories.PendingCardRepository
@@ -14,7 +13,6 @@ import com.signalgate.pulse.database.repositories.SyncHistoryRepository
 import com.signalgate.pulse.data.security.BloomFilterEngine
 import com.signalgate.pulse.logic.CallRiskEvaluator
 import com.signalgate.pulse.logic.CallScreeningEngine
-import com.signalgate.pulse.logic.DataSyncEngine
 import com.signalgate.pulse.logic.ReliableSourceManager
 import com.signalgate.pulse.ui.notifications.PulseHapticsController
 import com.signalgate.pulse.ui.notifications.PulseTriggerLimiter
@@ -134,7 +132,6 @@ class KoinModuleTest : KoinTest {
         getKoin().get<DataSourceRepository>()
         getKoin().get<CallLogRepository>()
         getKoin().get<SyncHistoryRepository>()
-        getKoin().get<BlocklistRepository>()
         getKoin().get<SettingRepository>()
         getKoin().get<PendingCardRepository>()
     }
@@ -143,7 +140,6 @@ class KoinModuleTest : KoinTest {
     fun enginesResolve() {
         getKoin().get<CallRiskEvaluator>()
         getKoin().get<CallScreeningEngine>()
-        getKoin().get<DataSyncEngine>()
         getKoin().get<ReliableSourceManager>()
         getKoin().get<BloomFilterEngine>()
     }

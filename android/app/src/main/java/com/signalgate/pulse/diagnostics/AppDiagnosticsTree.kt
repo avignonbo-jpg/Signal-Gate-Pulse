@@ -1,7 +1,6 @@
 package com.signalgate.pulse.diagnostics
 
 import android.util.Log
-import com.signalgate.pulse.BuildConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,7 +13,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 
-/** One Timber event held in the debug-only in-app log buffer. */
+/** One Timber event held in the in-app log buffer. */
 data class AppLogEntry(
     val id: Long,
     val timestampMillis: Long,
@@ -128,7 +127,12 @@ internal class AppDiagnosticsTree(
     }
 }
 
-/** Debug-build-only singleton that installs one capture tree and exposes its live feed. */
+/**
+ * Singleton that installs one capture tree and exposes its live feed.
+ *
+ * Release-testing policy: this tree is installed in release builds too until the
+ * owner's pre-v1 Logcat and caller-number cleanup. Restrict it before public release.
+ */
 internal object AppLogCapture {
     const val BUFFER_SIZE = 1_000
 
@@ -140,7 +144,6 @@ internal object AppLogCapture {
 
     @Synchronized
     fun install() {
-        if (!BuildConfig.DEBUG) return
         if (!installed) {
             Timber.plant(tree)
             installed = true

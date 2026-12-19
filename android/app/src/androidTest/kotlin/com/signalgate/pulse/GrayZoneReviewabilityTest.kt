@@ -8,7 +8,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.signalgate.pulse.data.security.BloomFilterEngine
 import com.signalgate.pulse.database.SignalGateDatabase
-import com.signalgate.pulse.database.repositories.BlocklistRepository
 import com.signalgate.pulse.database.repositories.CallLogRepository
 import com.signalgate.pulse.database.repositories.DataSourceRepository
 import com.signalgate.pulse.database.repositories.PendingCardRepository
@@ -76,7 +75,7 @@ class GrayZoneReviewabilityTest {
         pendingCardRepository = PendingCardRepository(database.pendingCardDao())
         viewModel = PendingCardViewModel(
             pendingCardRepository = pendingCardRepository,
-            blocklistRepository = BlocklistRepository(securityRuleRepository)
+            securityRuleRepository = securityRuleRepository
         )
     }
 
@@ -109,12 +108,12 @@ class GrayZoneReviewabilityTest {
             decision = decision,
             callLogRepository = callLogRepository,
             pendingCardRepository = pendingCardRepository,
-            now = { 1_700_000_000_000L }
+            now = { System.currentTimeMillis() }
         )
         val firstDispatch = limiter.shouldDispatchNotification(
             decision.notificationPolicy,
             phoneNumber,
-            now = 1_700_000_000_000L
+            now = System.currentTimeMillis()
         )
 
         SignalGateCallScreeningService().executeDecisionConsequences(
@@ -122,12 +121,12 @@ class GrayZoneReviewabilityTest {
             decision = decision,
             callLogRepository = callLogRepository,
             pendingCardRepository = pendingCardRepository,
-            now = { 1_700_000_000_001L }
+            now = { System.currentTimeMillis() }
         )
         val secondDispatch = limiter.shouldDispatchNotification(
             decision.notificationPolicy,
             phoneNumber,
-            now = 1_700_000_000_001L
+            now = System.currentTimeMillis()
         )
 
         assertTrue("The first review UX dispatch should be allowed", firstDispatch)
@@ -160,7 +159,7 @@ class GrayZoneReviewabilityTest {
             decision = decision,
             callLogRepository = callLogRepository,
             pendingCardRepository = pendingCardRepository,
-            now = { 1_700_000_000_000L }
+            now = { System.currentTimeMillis() }
         )
 
         val auditRecords = callLogRepository.getCallsByPhoneNumber(phoneNumber)
