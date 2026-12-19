@@ -19,10 +19,11 @@ import timber.log.Timber
  *
  * PostCallNotifier.kt has been deleted. This receiver is retained as a no-op
  * because:
- *   1. It is registered exported=true with READ_PHONE_STATE permission in the
- *      manifest — removing the manifest entry changes the app's declared
- *      attack surface and should be a deliberate manifest-review decision,
- *      not a side effect of a dead-code cleanup.
+ *   1. It was registered exported=true with READ_PHONE_STATE permission in the
+ *      manifest. On 2026-12-15 it was set to exported=false as a deliberate
+ *      manifest-review hardening: the inert handler does not need to receive
+ *      external broadcasts, so the exported surface is removed while the
+ *      historical class stays documented.
  *   2. Keeping it as a documented no-op makes the historical landmine
  *      impossible to accidentally reactivate, while leaving the manifest
  *      surface unchanged for review.

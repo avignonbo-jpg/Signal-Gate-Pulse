@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# verify-phase-r.sh — read-only PASS/FAIL checklist for the Phase R result (Build Plan T-001..T-005, the snapshot,
+# D18 and the pre-Play tripwire). Run it inside the repo clone on the branch you want to check:
+#     bash ~/pulse-phase-r-bundle/verify-phase-r.sh [base-ref]
+# base-ref is what the ledger gate compares against (default: origin/consumer-v1, else HEAD~1).
+# It changes nothing and exits 1 if any item FAILs.
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)"
+ARCH="${ARCH_REF:-fda4c83}"
+BASE="${1:-$(git rev-parse --verify -q origin/consumer-v1 || git rev-parse --verify -q HEAD~1 || echo "")}"
+ENGINE=android/app/src/main/java/com/signalgate/pulse/logic/CallScreeningEngine.kt
+FAILS=0
+pass() { printf '  PASS  %s\n' "$*"; }
+fail() { printf '  FAIL  %s\n' "$*"; FAILS=$((FAILS + 1)); }
+info() { printf '  INFO  %s\n' "$*"; }
+has()  { grep -Fq -- "$2" "$1" 2>/dev/null; }
+
+echo "Branch: $(git rev-parse --abbrev-ref HEAD) @ $(git rev-parse --short HEAD); gate base: ${BASE:-none}"
+
+echo; echo "Snapshot 1b38a22 (programme work)"
+for f in android/version.properties .github/CODEOWNERS scripts/check-ledger-continuity.sh scripts/version-identity.sh android/app/src/main/java/com/signalgate/pulse/data/models/CallLogStatus.kt; do
+  git ls-files --error-unmatch "$f" >/dev/null 2>&1 && pass "$f is committed" || fail "$f is not committed (stage 1 missing?)"
+done
+
+echo; echo "T-001  archive of pre-rollover files (docs/archive/)"
+SRCS=(PROJECT_LEDGER.md SECURITY-DEVOPS-BUILD-PLAN.md README.md Architecture-Contract.md Source-Of-Truth.md)
+DSTS=(fda4c83_PROJECT_LEDGER.md fda4c83_SECURITY-DEVOPS-BUILD-PLAN.md fda4c83_README.md fda4c83_Architecture-Contract-v4.md fda4c83_Source-Of-Truth.md)
+for i in "${!SRCS[@]}"; do
+  f="docs/archive/${DSTS[$i]}"
+  if [ ! -f "$f" ]; then fail "$f is missing"; continue; fi
+  if git cat-file -e "$ARCH^{commit}" 2>/dev/null; then
+    a="$(git show "$ARCH:${SRCS[$i]}" | sha256sum | cut -d' ' -f1)"; b="$(sha256sum "$f" | cut -d' ' -f1)"
+    [ "$a" = "$b" ] && pass "$f ($(wc -l < "$f" | tr -d ' ') lines) matches git $ARCH" || fail "$f differs from git $ARCH"
+  else info "$f exists (commit $ARCH not in this clone, checksum not compared)"; fi
+done
+[ -f docs/archive/README.md ] && pass "docs/archive/README.md exists" || fail "docs/archive/README.md is missing"
+
+echo; echo "T-002  decision D14 recorded (inside the T-004 ledger entry)"
+has PROJECT_LEDGER.md "Governance record: plan and ledger stay separate" && pass "ledger entry records D14" || fail "no ledger entry records D14"
+
+echo; echo "T-003  governance reference check script"
+if [ -x scripts/check-governance-refs.sh ]; then
+  pass "scripts/check-governance-refs.sh exists and is executable"
+  bash scripts/check-governance-refs.sh ${BASE:+--base "$BASE"} >/tmp/pr-verify-refs.out 2>&1 && pass "it passes on this tree" || fail "it reports problems (see /tmp/pr-verify-refs.out)"
+else fail "scripts/check-governance-refs.sh is missing or not executable"; fi
+grep -rq "check-governance-refs" .github/workflows 2>/dev/null && pass "wired into a workflow" || info "NOT wired into CI yet (needs the owner's approval of the workflow edit; Build Plan T-003)"
+
+echo; echo "T-004  ledger entries and gates"
+for t in "Snapshot 1b38a22 committed from the working tree" "Owner sign-off: ring-through policy confirmed" "Sign-off: Claude (Sonnet) attestation" "D18 exception EX-06" "Owner decisions D3-LEDGER, D12, D17, D18" "Governance record: plan and ledger stay separate" "Pre-Play tripwire: PRE-PLAY-CHECKLIST.md"; do
+  has PROJECT_LEDGER.md "$t" && pass "ledger has: $t" || fail "ledger is missing: $t"
+done
+if [ -n "$BASE" ]; then
+  bash scripts/check-ledger-updated.sh "$BASE" >/tmp/pr-verify-ledger.out 2>&1 && pass "ledger append-only gate passes against $BASE" || fail "ledger gate fails against $BASE (see /tmp/pr-verify-ledger.out)"
+else info "no base ref, ledger gate not run"; fi
+[ -f scripts/check-ledger-continuity.sh ] && { bash scripts/check-ledger-continuity.sh >/tmp/pr-verify-cont.out 2>&1 && pass "ledger continuity gate passes" || fail "ledger continuity gate fails (see /tmp/pr-verify-cont.out)"; }
+
+echo; echo "T-005  adoption of Contract v2.1 and Source of Truth rev B2"
+has Architecture-Contract.md "(v2.1)" && pass "Architecture-Contract.md is version 2.1 ($(wc -l < Architecture-Contract.md | tr -d ' ') lines)" || fail "Architecture-Contract.md is not version 2.1"
+has Source-Of-Truth.md "Rev B2" && pass "Source-Of-Truth.md is rev B2" || fail "Source-Of-Truth.md is not rev B2"
+[ -f PULSE-BUILD-PLAN.md ] && pass "PULSE-BUILD-PLAN.md present" || fail "PULSE-BUILD-PLAN.md missing"
+[ -f docs/audit/PULSE-BRANCH40-FINDINGS.md ] && pass "findings file present" || fail "findings file missing"
+[ -f docs/manus/SignalGate-Pulse-Manus-Instructions-B1.json ] && pass "Manus instruction file present" || fail "Manus instruction file missing"
+[ -f docs/audit/SOURCE_OF_TRUTH_2026-10-25.md ] && pass "old audit snapshot archived under docs/audit/" || fail "docs/audit/SOURCE_OF_TRUTH_2026-10-25.md missing"
+[ ! -e "SignalGatePulseAudit_20261025_SOURCE_OF_TRUTH (1).md" ] && pass "old root-level audit filename is gone" || fail "old root-level audit file still present"
+has README.md "Where the project's truth lives" && pass "README points at the new document set" || fail "README still has the old pointers"
+bash scripts/check-architecture-drift.sh >/tmp/pr-verify-drift.out 2>&1 && pass "architecture drift check passes" || fail "drift check fails (see /tmp/pr-verify-drift.out)"
+
+echo; echo "D18 / pre-Play"
+n="$(grep -c '// EX-06$' "$ENGINE" 2>/dev/null || echo 0)"
+[ "$n" = "1" ] && info "EX-06 debug caller-number line present (1 marker): remove it before release (PRE-PLAY-CHECKLIST.md item 2)" || { [ "$n" = "0" ] && info "EX-06 marker is gone (removed or never restored)" || fail "$n EX-06 markers found (only one is allowed)"; }
+grep -q 'PRE-PLAY TRIPWIRE' android/app/build.gradle && pass "tripwire present in android/app/build.gradle" || fail "tripwire missing from android/app/build.gradle"
+[ -f PRE-PLAY-CHECKLIST.md ] && info "PRE-PLAY-CHECKLIST.md: $(grep -c '^- \[ \]' PRE-PLAY-CHECKLIST.md) item(s) unticked (a Play bundle will not build until 0)" || fail "PRE-PLAY-CHECKLIST.md is missing"
+
+echo; [ "$FAILS" -eq 0 ] && echo "RESULT: every check passed." || echo "RESULT: $FAILS check(s) failed."
+exit $([ "$FAILS" -eq 0 ] && echo 0 || echo 1)

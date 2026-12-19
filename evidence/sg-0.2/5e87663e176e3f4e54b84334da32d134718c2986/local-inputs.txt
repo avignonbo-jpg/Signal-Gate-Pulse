@@ -1,0 +1,10 @@
+# SG-0.2 local inputs
+
+## declared fileTree in android/app/build.gradle
+android/app/build.gradle:160: implementation fileTree(dir: "libs", include: ["*.jar"])
+
+## listing android/app/libs
+android/app/libs: absent
+
+## tracked *.jar files
+android/gradle/wrapper/gradle-wrapper.jar

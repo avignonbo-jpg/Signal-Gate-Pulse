@@ -1,0 +1,2 @@
+# Keep archived SG-0.2 evidence byte-for-byte as downloaded; do not report whitespace errors in it.
+evidence/sg-0.2/** -whitespace

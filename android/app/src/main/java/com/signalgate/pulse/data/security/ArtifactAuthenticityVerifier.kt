@@ -14,11 +14,19 @@ import org.json.JSONObject
  * data, per Architecture Contract §3.3. HTTPS is transport security only;
  * this establishes artifact authenticity for the first-party FTC mirror.
  *
+ * The signed message is domain-separated and binds the algorithm, the
+ * `signedAt` timestamp and the payload bytes:
+ * `signalgate-pulse-manifest-v1\n<algorithm>\n<signedAt>\n` followed by the
+ * payload. This stops an attacker from replaying an older validly signed
+ * payload with an edited `signedAt` to pass the freshness window. Producers
+ * of the FTC mirror manifest must sign the same construction.
+ *
  * FCC remains deliberately HTTPS-transport-only because it is third-party
  * infrastructure outside the project's signing pipeline.
  */
 object ArtifactAuthenticityVerifier {
     private const val ALGORITHM = "SHA256withECDSA"
+    private const val SIGNATURE_DOMAIN = "signalgate-pulse-manifest-v1"
     private const val MAX_MANIFEST_AGE_DAYS = 7L
     private const val MAX_FUTURE_SKEW_SECONDS = 300L
     private val HASH_PATTERN = Regex("[0-9a-f]{64}")
@@ -111,7 +119,7 @@ object ArtifactAuthenticityVerifier {
             }
             val verifier = Signature.getInstance(ALGORITHM)
             verifier.initVerify(publicKey)
-            verifier.update(payloadBytes)
+            verifier.update(signatureInput(payloadBytes, manifest.algorithm, manifest.signedAt))
             if (verifier.verify(signatureBytes)) {
                 Result.Verified
             } else {
@@ -120,6 +128,11 @@ object ArtifactAuthenticityVerifier {
         } catch (_: Exception) {
             Result.Failed("Detached signature verification failed")
         }
+    }
+
+    private fun signatureInput(payloadBytes: ByteArray, algorithm: String, signedAt: String): ByteArray {
+        val prefix = "$SIGNATURE_DOMAIN\n$algorithm\n$signedAt\n".toByteArray(Charsets.UTF_8)
+        return prefix + payloadBytes
     }
 
     sealed interface ResultOrManifest {

@@ -64,6 +64,13 @@ class ArtifactAuthenticityVerifierTest {
             ArtifactAuthenticityVerifier.Result.Failed("Manifest is dated in the future"),
             ArtifactAuthenticityVerifier.verifyForTest(payload, future, publicKeyB64, now)
         )
+
+        // Replay attempt: an old validly signed payload with signedAt edited to now.
+        val replayed = manifestFor(payload, now.minus(8, ChronoUnit.DAYS)).copy(signedAt = now.toString())
+        assertEquals(
+            ArtifactAuthenticityVerifier.Result.Failed("Signature verification failed"),
+            ArtifactAuthenticityVerifier.verifyForTest(payload, replayed, publicKeyB64, now)
+        )
     }
 
     @Test
@@ -80,7 +87,9 @@ class ArtifactAuthenticityVerifierTest {
     ): ArtifactAuthenticityVerifier.Manifest {
         val signature = Signature.getInstance("SHA256withECDSA")
         signature.initSign(keyPair.private)
-        signature.update(payload)
+        val signedPrefix = "signalgate-pulse-manifest-v1\nSHA256withECDSA\n${signedAt.toString()}\n"
+            .toByteArray(Charsets.UTF_8)
+        signature.update(signedPrefix + payload)
         return ArtifactAuthenticityVerifier.Manifest(
             algorithm = "SHA256withECDSA",
             sha256Hex = MessageDigest.getInstance("SHA-256")

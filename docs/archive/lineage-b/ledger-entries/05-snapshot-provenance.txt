@@ -1,0 +1,12 @@
+@DATE@ — Snapshot 1b38a22 committed from the working tree as one commit
+Who: Owner (avignonbo-jpg) applied the files; Claude (Sonnet), chat session, drafted this entry and checked integrity.
+What: The programme work from the other package (snapshot of commit 1b38a22cb9c41e5ee08d612829f1ae0a37035532, folder name SignalGate-Pulse, 2026-11-24) had been copied into the owner's working tree on top of 27dc736 and was uncommitted. The Phase R installer committed it as one commit after proving, with git apply --reverse --check against a patch built from the snapshot, that the 48 touched files match the snapshot exactly. Original history and authorship from the other repository are not carried over. The snapshot's own ledger entries (S0.1 to S4.8, dated 2026-11-24) arrive with it. Claude read the snapshot's contract, ledger entries, version script, drift script and the CallScreeningEngine change; it did not review the new Kotlin line by line. No CI run has been seen for this content.
+Citation: CONTRACT-v2 §0.3 and 0.4 / SEC-L1 / INV-015
+Files touched: 48 files (21 new, 27 changed) as listed by git show --stat on the import commit; PROJECT_LEDGER.md among them.
+Layers touched: all (programme work spans L1 to L7 and the governance files)
+Contract consulted: yes — Architecture-Contract.md v2.0 section 0.3 and 0.4
+Validation: sandbox-only. Ledger append-only gate, ledger continuity gate and architecture drift check run on the committed result and pass locally. CI pending. No device run.
+Status: Recorded. Do not treat the imported work as verified until CI passes and the owner has tested a debug build on a device.
+Follow-up needed: (1) push the branch and read the CI result; (2) first-run startup measurement on a device (decision D15); (3) review of the new Kotlin by someone other than its author.
+Signature: Owner (avignonbo-jpg) — @DATE@; drafted by Claude (Sonnet) — @DATE@
+--- End of ledger entry ---

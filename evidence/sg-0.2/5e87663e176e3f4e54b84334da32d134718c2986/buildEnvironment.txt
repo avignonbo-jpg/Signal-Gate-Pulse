@@ -1,0 +1,27 @@
+# sg-0.2 supporting capture: :app:buildEnvironment
+# commit: 5e87663e176e3f4e54b84334da32d134718c2986
+# run-id: 50320512922
+# attempt: 1
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.9/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Task :app:buildEnvironment
+Daemon JVM: Eclipse Temurin JDK 17.0.21.1+2
+  | Location:           /usr/lib/jvm/temurin-17-jdk-amd64
+  | Language Version:   17
+  | Vendor:             Eclipse Temurin
+  | Architecture:       amd64
+  | Is JDK:             true
+
+
+------------------------------------------------------------
+Project ':app'
+------------------------------------------------------------
+
+classpath
+No dependencies
+
+A web-based, searchable dependency report is available by adding the --scan option.
+
+BUILD SUCCESSFUL in 9s
+1 actionable task: 1 executed

@@ -2,9 +2,9 @@ name: Pulse Consumer CI
 
 on:
   push:
-    branches: [ consumer-v1 ]
+    branches: [ test/sqlcipher-4.6.1-candidate ]
   pull_request:
-    branches: [ consumer-v1 ]
+    branches: [ test/sqlcipher-4.6.1-candidate, consumer-v1 ]
 
 permissions:
   contents: read
@@ -31,6 +31,9 @@ jobs:
           chmod +x ./scripts/check-architecture-drift.sh
           ./scripts/check-architecture-drift.sh
 
+      - name: Check action SHA pins
+        run: bash scripts/check-action-pins.sh
+
       - name: Check Production Ledger Update
         run: |
           chmod +x ./scripts/check-ledger-updated.sh
@@ -55,6 +58,20 @@ jobs:
       - name: Build Pulse Debug APK
         working-directory: ./android
         run: ./gradlew :app:assemblePulseDebug --stacktrace --parallel
+
+      - name: Check 16 KB page support of the debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Fails on push if the packaged sqlcipher libraries regress to 0x1000
+          # alignment (sqlcipher-android 4.5.5), if no 64-bit sqlcipher library is
+          # packaged at all, or if zipalign is unavailable. Play requires 16 KB
+          # support for apps that target Android 15+.
+          APK="$(find android/app/build/outputs/apk -name 'app-pulse-debug.apk' -print -quit)"
+          test -n "$APK" || { echo "::error::debug APK not found"; exit 1; }
+          BUILDTOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          export PATH="$BUILDTOOLS:$PATH"
+          bash scripts/check-16kb-alignment.sh "$APK"
 
       - name: Run Unit Tests (Pulse)
         working-directory: ./android
@@ -112,7 +129,10 @@ jobs:
     name: Pulse Release — Build
     runs-on: ubuntu-latest
     needs: build-and-test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/consumer-v1'
+    # A push to test/sqlcipher-4.6.1-candidate is the only event that builds a
+    # release artifact for verification. Pull requests (including read-only
+    # checks into consumer-v1) must never use release signing material.
+    if: github.event_name == 'push'
 
     steps:
       - name: Checkout Repository
@@ -126,30 +146,18 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Check release signing secrets are configured
+      # Fail closed: a missing, malformed or rejected signing input stops the
+      # job here, before any APK exists. No throwaway key is generated, so an
+      # unsigned or verification-signed release APK cannot be produced. The
+      # same script runs in crash-diagnostic.yml's crash-diagnostic-release job.
+      - name: Prepare release signing material
+        shell: bash
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: |
-          missing=""
-          [ -z "$RELEASE_KEYSTORE_BASE64" ] && missing="$missing RELEASE_KEYSTORE_BASE64"
-          [ -z "$RELEASE_KEYSTORE_PASSWORD" ] && missing="$missing RELEASE_KEYSTORE_PASSWORD"
-          [ -z "$RELEASE_KEY_ALIAS" ] && missing="$missing RELEASE_KEY_ALIAS"
-          [ -z "$RELEASE_KEY_PASSWORD" ] && missing="$missing RELEASE_KEY_PASSWORD"
-          if [ -n "$missing" ]; then
-            echo "::error::Release signing secrets not configured in this repo:$missing"
-            echo "::error::Set these under Settings > Secrets and variables > Actions before this job can produce a signed release APK."
-            exit 1
-          fi
-          echo "All four release signing secrets are present."
-
-      - name: Decode release keystore
-        env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-        run: |
-          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          REAL_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          REAL_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          REAL_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: bash scripts/prepare-release-signing.sh
 
       - name: Grant execute permission for gradlew
         run: chmod +x ./android/gradlew
@@ -157,17 +165,97 @@ jobs:
       - name: Build Pulse Release APK
         working-directory: ./android
         env:
-          RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew :app:assemblePulseRelease --stacktrace
+        run: ./gradlew :app:assemblePulseRelease --stacktrace --no-daemon
 
-      - name: Upload Pulse Release APK
+      - name: Remove release signing material
+        if: always()
+        shell: bash
+        run: bash scripts/prepare-release-signing.sh --cleanup
+
+      - name: Verify R8 output, SQLCipher keep rules, release signer and 16 KB support
+        shell: bash
+        env:
+          RELEASE_CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          APK="$(find android/app/build/outputs/apk -name 'app-pulse-release.apk' -print -quit)"
+          MAP="$(find android/app/build/outputs/mapping -name 'mapping.txt' -print -quit)"
+          [ -n "$APK" ] || { echo "::error::release APK not found"; exit 1; }
+          [ -s "$MAP" ] || { echo "::error::R8 mapping.txt not found; minification may be disabled"; exit 1; }
+          echo "R8 mapping report: $MAP"
+
+          # The native library looks these classes up by name, so R8 must have
+          # kept them unrenamed. A missing identity line means the keep rules
+          # stopped applying.
+          for c in SQLiteDatabase SQLiteCustomFunction SupportOpenHelperFactory; do
+            grep -q "^net\\.zetetic\\.database\\.sqlcipher\\.$c -> net\\.zetetic\\.database\\.sqlcipher\\.$c:" "$MAP" \
+              || { echo "::error::R8 did not keep net.zetetic.database.sqlcipher.$c unrenamed"; exit 1; }
+          done
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libsqlcipher.so' \
+            || { echo "::error::release APK has no arm64-v8a libsqlcipher.so"; exit 1; }
+
+          BUILDTOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          export PATH="$BUILDTOOLS:$PATH"
+          bash scripts/check-release-signer.sh "$APK"
+
+          bash scripts/check-16kb-alignment.sh "$APK"
+
+      - name: Upload R8 mapping file
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: pulse-release-apk
-          path: android/app/build/outputs/apk/**/app-pulse-release*.apk
+          name: pulse-release-r8-mapping
+          # Only the R8 report is published. The release APK is verified in the
+          # job and is not a downloadable artifact, and no signing material is
+          # included: the keystore is removed from the runner temp directory by
+          # the cleanup step and passwords are passed only to the build step.
+          path: android/app/build/outputs/mapping/**
           if-no-files-found: warn
           retention-days: 14
+
+  verify-release-r8-mapping:
+    name: Pulse Release — Verify R8 Mapping Artifact
+    runs-on: ubuntu-24.04
+    needs: build-release
+    permissions:
+      actions: read
+      contents: read
+
+    steps:
+      - name: Download uploaded R8 mapping artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: pulse-release-r8-mapping
+          path: ${{ runner.temp }}/r8-mapping-verify
+
+      - name: Verify uploaded R8 mapping artifact contents
+        shell: bash
+        env:
+          VERIFY_DIR: ${{ runner.temp }}/r8-mapping-verify
+        run: |
+          set -euo pipefail
+          test -d "$VERIFY_DIR" || { echo "::error::mapping artifact directory is missing"; exit 1; }
+          find "$VERIFY_DIR" -type f -print
+          MAP="$(find "$VERIFY_DIR" -type f -name 'mapping.txt' -print -quit)"
+          test -n "$MAP" || { echo "::error::uploaded artifact has no mapping.txt"; exit 1; }
+          test -s "$MAP" || { echo "::error::uploaded mapping.txt is empty"; exit 1; }
+
+          # The same identity lines that the build job checks must survive the
+          # artifact upload and download. A missing line means the uploaded
+          # mapping is not the verified one, or the keep rules were lost.
+          for c in SQLiteDatabase SQLiteCustomFunction SupportOpenHelperFactory; do
+            grep -q "^net\\.zetetic\\.database\\.sqlcipher\\.$c -> net\\.zetetic\\.database\\.sqlcipher\\.$c:" "$MAP" \
+              || { echo "::error::uploaded mapping.txt is missing the kept identity line for net.zetetic.database.sqlcipher.$c"; exit 1; }
+          done
+
+          # The release job publishes only R8 outputs. Refuse an artifact that
+          # contains an APK, an app bundle or any signing file.
+          BAD="$(find "$VERIFY_DIR" -type f \( -name '*.apk' -o -name '*.aab' -o -name '*.jks' -o -name '*.keystore' -o -name '*.p12' \) -print)"
+          if [ -n "$BAD" ]; then
+            echo "::error::uploaded mapping artifact contains a release binary or signing file: $BAD"
+            exit 1
+          fi
+          echo "Uploaded R8 mapping artifact verified: mapping.txt is non-empty, keeps the three SQLCipher classes, and contains no APK or signing file."

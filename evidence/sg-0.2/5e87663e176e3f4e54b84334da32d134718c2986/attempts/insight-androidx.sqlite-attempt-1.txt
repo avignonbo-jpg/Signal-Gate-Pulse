@@ -1,0 +1,98 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.9/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Task :app:dependencyInsight
+androidx.sqlite:sqlite:2.4.0
+  Variant releaseVariantReleaseRuntimePublication:
+    | Attribute Name                                         | Provided     | Requested    |
+    |--------------------------------------------------------|--------------|--------------|
+    | org.gradle.dependency.bundling                         | external     |              |
+    | org.gradle.libraryelements                             | aar          |              |
+    | org.gradle.status                                      | release      |              |
+    | org.gradle.category                                    | library      | library      |
+    | org.gradle.usage                                       | java-runtime | java-runtime |
+    | com.android.build.api.attributes.AgpVersionAttr        |              | 8.7.0        |
+    | com.android.build.api.attributes.BuildTypeAttr         |              | debug        |
+    | com.android.build.api.attributes.ProductFlavor:version |              | pulse        |
+    | org.gradle.jvm.environment                             |              | android      |
+    | org.jetbrains.kotlin.platform.type                     |              | androidJvm   |
+   Selection reasons:
+      - By constraint: sqlite-framework is in atomic group androidx.sqlite
+      - By conflict resolution: between versions 2.4.0 and 2.2.0
+
+androidx.sqlite:sqlite:2.4.0
++--- pulseDebugRuntimeClasspath
++--- androidx.room:room-runtime:2.6.1
+|    +--- pulseDebugRuntimeClasspath
+|    +--- androidx.room:room-common:2.6.1
+|    |    +--- androidx.room:room-runtime:2.6.1 (*)
+|    |    \--- androidx.room:room-ktx:2.6.1
+|    |         +--- pulseDebugRuntimeClasspath
+|    |         +--- androidx.work:work-runtime:2.9.1 (requested androidx.room:room-ktx:2.5.0)
+|    |         |    \--- androidx.work:work-runtime-ktx:2.9.1
+|    |         |         +--- pulseDebugRuntimeClasspath
+|    |         |         \--- androidx.work:work-runtime:2.9.1 (*)
+|    |         +--- androidx.room:room-common:2.6.1 (*)
+|    |         \--- androidx.room:room-runtime:2.6.1 (*)
+|    \--- androidx.room:room-ktx:2.6.1 (*)
++--- androidx.sqlite:sqlite-framework:2.4.0
+|    +--- androidx.work:work-runtime:2.9.1 (requested androidx.sqlite:sqlite-framework:2.3.0) (*)
+|    +--- androidx.room:room-runtime:2.6.1 (*)
+|    \--- androidx.sqlite:sqlite:2.4.0 (*)
+\--- androidx.sqlite:sqlite-framework:2.4.0 (*)
+
+androidx.sqlite:sqlite:2.2.0 -> 2.4.0
+\--- net.zetetic:sqlcipher-android:4.6.1
+     \--- pulseDebugRuntimeClasspath
+
+androidx.sqlite:sqlite-framework:2.4.0
+  Variant releaseVariantReleaseRuntimePublication:
+    | Attribute Name                                         | Provided     | Requested    |
+    |--------------------------------------------------------|--------------|--------------|
+    | org.gradle.dependency.bundling                         | external     |              |
+    | org.gradle.libraryelements                             | aar          |              |
+    | org.gradle.status                                      | release      |              |
+    | org.gradle.category                                    | library      | library      |
+    | org.gradle.usage                                       | java-runtime | java-runtime |
+    | com.android.build.api.attributes.AgpVersionAttr        |              | 8.7.0        |
+    | com.android.build.api.attributes.BuildTypeAttr         |              | debug        |
+    | com.android.build.api.attributes.ProductFlavor:version |              | pulse        |
+    | org.gradle.jvm.environment                             |              | android      |
+    | org.jetbrains.kotlin.platform.type                     |              | androidJvm   |
+   Selection reasons:
+      - By constraint: sqlite is in atomic group androidx.sqlite
+      - By conflict resolution: between versions 2.4.0 and 2.3.0
+
+androidx.sqlite:sqlite-framework:2.4.0
++--- androidx.room:room-runtime:2.6.1
+|    +--- pulseDebugRuntimeClasspath
+|    +--- androidx.room:room-common:2.6.1
+|    |    +--- androidx.room:room-runtime:2.6.1 (*)
+|    |    \--- androidx.room:room-ktx:2.6.1
+|    |         +--- pulseDebugRuntimeClasspath
+|    |         +--- androidx.work:work-runtime:2.9.1 (requested androidx.room:room-ktx:2.5.0)
+|    |         |    \--- androidx.work:work-runtime-ktx:2.9.1
+|    |         |         +--- pulseDebugRuntimeClasspath
+|    |         |         \--- androidx.work:work-runtime:2.9.1 (*)
+|    |         +--- androidx.room:room-common:2.6.1 (*)
+|    |         \--- androidx.room:room-runtime:2.6.1 (*)
+|    \--- androidx.room:room-ktx:2.6.1 (*)
+\--- androidx.sqlite:sqlite:2.4.0
+     +--- pulseDebugRuntimeClasspath
+     +--- androidx.room:room-runtime:2.6.1 (*)
+     +--- net.zetetic:sqlcipher-android:4.6.1 (requested androidx.sqlite:sqlite:2.2.0)
+     |    \--- pulseDebugRuntimeClasspath
+     \--- androidx.sqlite:sqlite-framework:2.4.0 (*)
+
+androidx.sqlite:sqlite-framework:2.3.0 -> 2.4.0
+\--- androidx.work:work-runtime:2.9.1
+     \--- androidx.work:work-runtime-ktx:2.9.1
+          +--- pulseDebugRuntimeClasspath
+          \--- androidx.work:work-runtime:2.9.1 (*)
+
+(*) - Indicates repeated occurrences of a transitive dependency subtree. Gradle expands transitive dependency subtrees only once per project; repeat occurrences only display the root of the subtree, followed by this annotation.
+
+A web-based, searchable dependency report is available by adding the --scan option.
+
+BUILD SUCCESSFUL in 10s
+1 actionable task: 1 executed

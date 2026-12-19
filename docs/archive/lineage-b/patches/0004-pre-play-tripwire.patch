@@ -1,0 +1,85 @@
+diff --git a/android/app/build.gradle b/android/app/build.gradle
+index 49e2255..8e10f72 100644
+--- a/android/app/build.gradle
++++ b/android/app/build.gradle
+@@ -26,6 +26,10 @@ android {
+     buildToolsVersion rootProject.ext.buildToolsVersion
+ 
+     defaultConfig {
++        // PRE-PLAY: this default id is NOT what ships; the "pulse" flavor below overrides it.
++        // The final Google Play applicationId is still to be decided and is permanent after the
++        // first upload. See PRE-PLAY-CHECKLIST.md (the tripwire at the end of this file refuses
++        // to build a Play bundle until that checklist is fully ticked).
+         applicationId "com.signalgate.multipoint"
+         minSdkVersion rootProject.ext.minSdkVersion
+         targetSdkVersion rootProject.ext.targetSdkVersion
+@@ -142,6 +146,11 @@ android {
+     productFlavors {
+         pulse {
+             dimension "version"
++            // PRE-PLAY REMINDER: this is the id every device and CI script uses today. Renaming it is
++            // an applicationId-only change: the Kotlin package and namespace ("com.signalgate.pulse")
++            // must NOT change. scripts/check-architecture-drift.sh Rule 0 pins this exact line, and
++            // the launch/capture scripts and crash-diagnostic.yml spell the id out, so rename them
++            // together in one change. Full list and order: PRE-PLAY-CHECKLIST.md.
+             applicationId "com.signalgate.multipoint.pulse"
+         }
+     }
+@@ -259,3 +268,57 @@ dependencies {
+     // Robolectric — gives Room a working SQLite shadow on plain JVM unit tests
+     testImplementation 'org.robolectric:robolectric:4.13'
+ }
++
++// ---------------------------------------------------------------------------
++// PRE-PLAY TRIPWIRE (owner decisions D12 and D18, 2026-11; checklist: PRE-PLAY-CHECKLIST.md at the repo root)
++//
++// Why this exists: the final Play applicationId is deliberately undecided (an id is permanent after
++// the first Play upload), and a debug-only caller-number log (contract exception EX-06) is allowed
++// for live-device testing but must not ship. Nothing in the normal CI flow would remind anyone, so
++// the build itself does. A release is "not ready" when EITHER
++//   - PRE-PLAY-CHECKLIST.md has an unticked "- [ ]" line, or the file is missing (deleting it must
++//     not disarm this), OR
++//   - any Kotlin file under app/src/main still has a line ending in "// EX-06".
++// What happens:
++//   - Building a Play bundle (bundle...Release) FAILS while the release is not ready.
++//   - Assembling a release APK (assemble...Release, which CI does on every push) only prints a
++//     warning, so CI is never blocked.
++// Tick a box by changing "- [ ]" to "- [x]" in a commit that also carries a ledger entry.
++// Debug builds and unit tests are never affected. Plain Groovy, no plugins: it runs when the task
++// graph is ready, so it only looks at tasks that are actually about to execute.
++// ---------------------------------------------------------------------------
++gradle.taskGraph.whenReady { graph ->
++    def appTasks = graph.allTasks.findAll { it.project.path == project.path }
++    def bundlesRelease = appTasks.any { it.name ==~ /bundle.*Release/ }
++    def assemblesRelease = appTasks.any { it.name ==~ /assemble.*Release/ }
++    if (!bundlesRelease && !assemblesRelease) {
++        return
++    }
++    def checklist = rootProject.file("../PRE-PLAY-CHECKLIST.md")
++    def openItems = checklist.exists() ? checklist.readLines().findAll { it.trim().startsWith("- [ ]") } : null
++    def ex06Files = []
++    def srcRoot = file("src/main")
++    if (srcRoot.exists()) {
++        srcRoot.eachFileRecurse { f ->
++            if (f.isFile() && f.name.endsWith(".kt") && f.readLines().any { it.trim().endsWith("// EX-06") }) {
++                ex06Files << f.name
++            }
++        }
++    }
++    def problems = []
++    if (openItems == null) {
++        problems << "PRE-PLAY-CHECKLIST.md is missing"
++    } else if (!openItems.isEmpty()) {
++        problems << "${openItems.size()} checklist item(s) still unticked, for example: ${openItems.take(3).join(' | ')}"
++    }
++    if (!ex06Files.isEmpty()) {
++        problems << "the debug-only caller-number log (exception EX-06) is still in ${ex06Files.join(', ')}"
++    }
++    if (problems.isEmpty()) {
++        return
++    }
++    if (bundlesRelease) {
++        throw new GradleException("PRE-PLAY CHECKLIST: refusing to build a Play bundle. " + problems.join("; ") + ". Finish PRE-PLAY-CHECKLIST.md first.")
++    }
++    logger.warn("REMINDER: release is not ready for Google Play: " + problems.join("; ") + ". Release APKs still build; a Play bundle will not.")
++}

@@ -27,10 +27,13 @@
 -dontwarn kotlinx.coroutines.**
 -dontwarn com.google.android.material.**
 
-# SQLCipher (net.zetetic:sqlcipher-android) — AAR ships no consumer-rules.pro/proguard.txt.
-# register_android_database_SQLiteConnection() looks up SQLiteCustomFunction's 'name' (String)
-# and 'numArgs' (int) fields by name via JNI GetFieldID during JNI_OnLoad. A failed lookup here
-# is fatal (ART calls Runtime::Abort, not a catchable Java exception). includedescriptorclasses
-# additionally protects types referenced only in field/method descriptors, which plain -keep does not.
+# SQLCipher (net.zetetic:sqlcipher-android) 4.6.1 — the AAR ships its own proguard.txt
+# (4.5.5 shipped none). It keeps the JNI surface, including SQLiteCustomFunction's
+# 'name' (String) and 'numArgs' (int) fields, which
+# register_android_database_SQLiteConnection() looks up by name via JNI GetFieldID
+# during JNI_OnLoad. A failed lookup here is fatal (ART calls Runtime::Abort, not a
+# catchable Java exception). The blanket keep rules below are kept as a second layer
+# of protection; includedescriptorclasses additionally protects types referenced only
+# in field/method descriptors, which plain -keep does not.
 -keep,includedescriptorclasses class net.zetetic.database.** { *; }
 -keep,includedescriptorclasses interface net.zetetic.database.** { *; }

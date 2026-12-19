@@ -1,0 +1,10 @@
+# SG-0.2 repositories found in Gradle files
+
+android/build.gradle:12: repositories {
+android/build.gradle:13: google()
+android/build.gradle:14: mavenCentral()
+android/build.gradle:15: }
+android/build.gradle:25: repositories {
+android/build.gradle:26: google()
+android/build.gradle:27: mavenCentral()
+android/build.gradle:28: }

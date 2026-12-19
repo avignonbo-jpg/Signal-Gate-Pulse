@@ -4,11 +4,18 @@ This document is a practical project overview and setup guide for people who wan
 
 It is intended to help future users and contributors understand the project direction and technical structure, not to serve as a strict, authoritative design specification.
 
-## Current authoritative branch record
+## Current authoritative documents
 
-- The current governing branch audit document is `SignalGatePulseAudit_20261025_SOURCE_OF_TRUTH (1).md`.
-- `Source-Of-Truth.md` remains in the repository as a historical reference, but the uploaded 2026-10-25 audit snapshot now supersedes it for active branch truth and governance.
-- `consumer-v1` is the active branch used for current source-of-truth tracking.
+Read these in this order. They live at the repository root.
+
+- `Architecture-Contract.md`: the binding rules (`AC-` numbers). Its statuses are a snapshot of commit `afaa165`.
+- `Source-Of-Truth.md`: verified facts about the code as of commit `afaa165`, plus an append-only "Changes since snapshot" table that grows with every ledger entry.
+- `Build-Plan.md`: the ordered work (`SG-` steps, then the adopted items in Phase 10).
+- `PROJECT_LEDGER.md`: the append-only history of every change. Its opening "Current State" and "Open Items" text is frozen history; the three documents above replace it as the live record.
+- `CONTRACT-CLAUSE-SECURITY-FAILURE.md`: the owner-approved screening-failure policy, kept at the root until it is merged into the contract.
+- `docs/archive/`: superseded documents, kept for history only. Nothing there is authoritative.
+
+`consumer-v1` is the release branch. `test/sqlcipher-4.6.1-candidate` is the test bed where changes are validated before the pull request to `consumer-v1`.
 
 ---
 

@@ -1,0 +1,1762 @@
+# sg-0.2 resolvable configurations
+# commit: 5e87663e176e3f4e54b84334da32d134718c2986
+# run-id: 50320512922
+# attempt: 1
+# command: ./gradlew :app:resolvableConfigurations --no-daemon
+
+Welcome to Gradle 8.9!
+
+Here are the highlights of this release:
+ - Enhanced Error and Warning Messages
+ - IDE Integration Improvements
+ - Daemon JVM Information
+
+For more details see https://docs.gradle.org/8.9/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.9/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Task :app:resolvableConfigurations
+--------------------------------------------------
+Configuration _agp_internal_javaPreCompilePulseDebugAndroidTest_kspClasspath
+--------------------------------------------------
+
+Extended Configurations
+    - kspAndroidTest
+    - kspAndroidTestDebug
+    - kspAndroidTestPulse
+    - kspAndroidTestPulseDebug
+
+--------------------------------------------------
+Configuration _agp_internal_javaPreCompilePulseDebugUnitTest_kspClasspath
+--------------------------------------------------
+
+Extended Configurations
+    - kspTest
+    - kspTestDebug
+    - kspTestPulse
+    - kspTestPulseDebug
+
+--------------------------------------------------
+Configuration _agp_internal_javaPreCompilePulseDebug_kspClasspath
+--------------------------------------------------
+
+Extended Configurations
+    - ksp
+    - kspDebug
+    - kspPulse
+    - kspPulseDebug
+
+--------------------------------------------------
+Configuration _agp_internal_javaPreCompilePulseReleaseUnitTest_kspClasspath
+--------------------------------------------------
+
+Extended Configurations
+    - kspTest
+    - kspTestPulse
+    - kspTestPulseRelease
+    - kspTestRelease
+
+--------------------------------------------------
+Configuration _agp_internal_javaPreCompilePulseRelease_kspClasspath
+--------------------------------------------------
+
+Extended Configurations
+    - ksp
+    - kspPulse
+    - kspPulseRelease
+    - kspRelease
+
+--------------------------------------------------
+Configuration _internal-unified-test-platform-android-device-provider-ddmlib
+--------------------------------------------------
+A configuration to resolve the Unified Test Platform dependencies.
+
+--------------------------------------------------
+Configuration _internal-unified-test-platform-android-device-provider-gradle
+--------------------------------------------------
+A configuration to resolve the Unified Test Platform dependencies.
+
+--------------------------------------------------
+Configuration _internal-unified-test-platform-android-driver-instrumentation
+--------------------------------------------------
+A configuration to resolve the Unified Test Platform dependencies.
+
+--------------------------------------------------
+Configuration _internal-unified-test-platform-android-test-plugin
+--------------------------------------------------
+A configuration to resolve the Unified Test Platform dependencies.
+
+--------------------------------------------------
+Configuration _internal-unified-test-platform-android-test-plugin-host-additional-test-output
+--------------------------------------------------
+A configuration to resolve the Unified Test Platform dependencies.
+
+--------------------------------------------------
+Configuration _internal-unified-test-platform-android-test-plugin-host-apk-installer
+--------------------------------------------------
+A configuration to resolve the Unified Test Platform dependencies.
+
+--------------------------------------------------
+Configuration _internal-unified-test-platform-android-test-plugin-host-coverage
+--------------------------------------------------
+A configuration to resolve the Unified Test Platform dependencies.
+
+--------------------------------------------------
+Configuration _internal-unified-test-platform-android-test-plugin-host-device-info
+--------------------------------------------------
+A configuration to resolve the Unified Test Platform dependencies.
+
+--------------------------------------------------
+Configuration _internal-unified-test-platform-android-test-plugin-host-emulator-control
+--------------------------------------------------
+A configuration to resolve the Unified Test Platform dependencies.
+
+--------------------------------------------------
+Configuration _internal-unified-test-platform-android-test-plugin-host-logcat
+--------------------------------------------------
+A configuration to resolve the Unified Test Platform dependencies.
+
+--------------------------------------------------
+Configuration _internal-unified-test-platform-android-test-plugin-host-retention
+--------------------------------------------------
+A configuration to resolve the Unified Test Platform dependencies.
+
+--------------------------------------------------
+Configuration _internal-unified-test-platform-android-test-plugin-result-listener-gradle
+--------------------------------------------------
+A configuration to resolve the Unified Test Platform dependencies.
+
+--------------------------------------------------
+Configuration _internal-unified-test-platform-core
+--------------------------------------------------
+A configuration to resolve the Unified Test Platform dependencies.
+
+--------------------------------------------------
+Configuration _internal-unified-test-platform-launcher
+--------------------------------------------------
+A configuration to resolve the Unified Test Platform dependencies.
+
+--------------------------------------------------
+Configuration androidApis
+--------------------------------------------------
+Configuration providing various types of Android JAR file
+
+--------------------------------------------------
+Configuration androidJdkImage
+--------------------------------------------------
+Configuration providing JDK image for compiling Java 9+ sources
+
+--------------------------------------------------
+Configuration androidTestApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - androidTestApi
+
+--------------------------------------------------
+Configuration androidTestCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - androidTestCompileOnly
+
+--------------------------------------------------
+Configuration androidTestDebugApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - androidTestDebugApi
+
+--------------------------------------------------
+Configuration androidTestDebugCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - androidTestDebugCompileOnly
+
+--------------------------------------------------
+Configuration androidTestDebugImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - androidTestDebugImplementation
+
+--------------------------------------------------
+Configuration androidTestDebugIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration androidTestImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - androidTestImplementation
+
+--------------------------------------------------
+Configuration androidTestIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration androidTestPulseApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - androidTestPulseApi
+
+--------------------------------------------------
+Configuration androidTestPulseCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - androidTestPulseCompileOnly
+
+--------------------------------------------------
+Configuration androidTestPulseDebugApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - androidTestPulseDebugApi
+
+--------------------------------------------------
+Configuration androidTestPulseDebugCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - androidTestPulseDebugCompileOnly
+
+--------------------------------------------------
+Configuration androidTestPulseDebugImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - androidTestPulseDebugImplementation
+
+--------------------------------------------------
+Configuration androidTestPulseDebugIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration androidTestPulseImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - androidTestPulseImplementation
+
+--------------------------------------------------
+Configuration androidTestPulseIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration androidTestReleaseApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - androidTestReleaseApi
+
+--------------------------------------------------
+Configuration androidTestReleaseCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - androidTestReleaseCompileOnly
+
+--------------------------------------------------
+Configuration androidTestReleaseImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - androidTestReleaseImplementation
+
+--------------------------------------------------
+Configuration androidTestReleaseIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration androidTestUtil
+--------------------------------------------------
+Additional APKs used during instrumentation testing.
+
+--------------------------------------------------
+Configuration apiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - api
+
+--------------------------------------------------
+Configuration compileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - compileOnly
+
+--------------------------------------------------
+Configuration coreLibraryDesugaring
+--------------------------------------------------
+Configuration to desugar libraries
+
+--------------------------------------------------
+Configuration debugApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - debugApi
+
+--------------------------------------------------
+Configuration debugCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - debugCompileOnly
+
+--------------------------------------------------
+Configuration debugImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - debugImplementation
+
+--------------------------------------------------
+Configuration debugIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration implementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - implementation
+
+--------------------------------------------------
+Configuration intransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration kotlinBuildToolsApiClasspath
+--------------------------------------------------
+
+--------------------------------------------------
+Configuration kotlinCompilerClasspath
+--------------------------------------------------
+
+--------------------------------------------------
+Configuration kotlinCompilerPluginClasspath
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category           = library
+    - org.gradle.libraryelements    = jar
+    - org.gradle.plugin.api-version = 8.9
+    - org.gradle.usage              = java-runtime
+
+--------------------------------------------------
+Configuration kotlinCompilerPluginClasspathPulseDebug
+--------------------------------------------------
+Kotlin compiler plugins for compilation
+
+Attributes
+    - org.gradle.category           = library
+    - org.gradle.libraryelements    = jar
+    - org.gradle.plugin.api-version = 8.9
+    - org.gradle.usage              = java-runtime
+Extended Configurations
+    - kotlinCompilerPluginClasspath
+
+--------------------------------------------------
+Configuration kotlinCompilerPluginClasspathPulseDebugAndroidTest
+--------------------------------------------------
+Kotlin compiler plugins for compilation
+
+Attributes
+    - org.gradle.category           = library
+    - org.gradle.libraryelements    = jar
+    - org.gradle.plugin.api-version = 8.9
+    - org.gradle.usage              = java-runtime
+Extended Configurations
+    - kotlinCompilerPluginClasspath
+
+--------------------------------------------------
+Configuration kotlinCompilerPluginClasspathPulseDebugUnitTest
+--------------------------------------------------
+Kotlin compiler plugins for compilation
+
+Attributes
+    - org.gradle.category           = library
+    - org.gradle.libraryelements    = jar
+    - org.gradle.plugin.api-version = 8.9
+    - org.gradle.usage              = java-runtime
+Extended Configurations
+    - kotlinCompilerPluginClasspath
+
+--------------------------------------------------
+Configuration kotlinCompilerPluginClasspathPulseRelease
+--------------------------------------------------
+Kotlin compiler plugins for compilation
+
+Attributes
+    - org.gradle.category           = library
+    - org.gradle.libraryelements    = jar
+    - org.gradle.plugin.api-version = 8.9
+    - org.gradle.usage              = java-runtime
+Extended Configurations
+    - kotlinCompilerPluginClasspath
+
+--------------------------------------------------
+Configuration kotlinCompilerPluginClasspathPulseReleaseUnitTest
+--------------------------------------------------
+Kotlin compiler plugins for compilation
+
+Attributes
+    - org.gradle.category           = library
+    - org.gradle.libraryelements    = jar
+    - org.gradle.plugin.api-version = 8.9
+    - org.gradle.usage              = java-runtime
+Extended Configurations
+    - kotlinCompilerPluginClasspath
+
+--------------------------------------------------
+Configuration kotlinKlibCommonizerClasspath
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category        = library
+    - org.gradle.libraryelements = jar
+    - org.gradle.usage           = java-runtime
+
+--------------------------------------------------
+Configuration kotlinNativeCompilerPluginClasspath
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category           = library
+    - org.gradle.libraryelements    = jar
+    - org.gradle.plugin.api-version = 8.9
+    - org.gradle.usage              = java-runtime
+
+--------------------------------------------------
+Configuration kspPluginClasspath
+--------------------------------------------------
+
+--------------------------------------------------
+Configuration kspPluginClasspathNonEmbeddable
+--------------------------------------------------
+
+--------------------------------------------------
+Configuration kspPulseDebugAndroidTestKotlinProcessorClasspath
+--------------------------------------------------
+
+Extended Configurations
+    - ksp
+
+--------------------------------------------------
+Configuration kspPulseDebugKotlinProcessorClasspath
+--------------------------------------------------
+
+Extended Configurations
+    - ksp
+
+--------------------------------------------------
+Configuration kspPulseDebugUnitTestKotlinProcessorClasspath
+--------------------------------------------------
+
+Extended Configurations
+    - ksp
+
+--------------------------------------------------
+Configuration kspPulseReleaseKotlinProcessorClasspath
+--------------------------------------------------
+
+Extended Configurations
+    - ksp
+
+--------------------------------------------------
+Configuration kspPulseReleaseUnitTestKotlinProcessorClasspath
+--------------------------------------------------
+
+Extended Configurations
+    - ksp
+
+--------------------------------------------------
+Configuration lintChecks
+--------------------------------------------------
+Configuration to apply external lint check jar
+
+--------------------------------------------------
+Configuration lintPublish
+--------------------------------------------------
+Configuration to publish external lint check jar
+
+--------------------------------------------------
+Configuration pulseApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - pulseApi
+
+--------------------------------------------------
+Configuration pulseCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - pulseCompileOnly
+
+--------------------------------------------------
+Configuration pulseDebugAndroidTestAnnotationProcessorClasspath
+--------------------------------------------------
+Resolved configuration for annotation-processor for variant: pulseDebugAndroidTest
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = debug
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.usage                                       = java-runtime
+Extended Configurations
+    - androidTestAnnotationProcessor
+    - androidTestDebugAnnotationProcessor
+    - androidTestPulseAnnotationProcessor
+    - androidTestPulseDebugAnnotationProcessor
+
+--------------------------------------------------
+Configuration pulseDebugAndroidTestApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - pulseDebugAndroidTestApi
+
+--------------------------------------------------
+Configuration pulseDebugAndroidTestCompileClasspath
+--------------------------------------------------
+Compile classpath for /pulseDebugAndroidTest.
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = debug
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.category                                    = library
+    - org.gradle.jvm.environment                             = android
+    - org.gradle.usage                                       = java-api
+    - org.jetbrains.kotlin.platform.type                     = androidJvm
+Extended Configurations
+    - androidTestCompileOnly
+    - androidTestDebugCompileOnly
+    - androidTestDebugImplementation
+    - androidTestImplementation
+    - androidTestPulseCompileOnly
+    - androidTestPulseDebugCompileOnly
+    - androidTestPulseDebugImplementation
+    - androidTestPulseImplementation
+    - debugImplementation
+    - implementation
+    - pulseDebugAndroidTestCompilationCompileOnly
+    - pulseDebugAndroidTestCompilationImplementation
+    - pulseDebugImplementation
+    - pulseImplementation
+
+--------------------------------------------------
+Configuration pulseDebugAndroidTestCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - pulseDebugAndroidTestCompileOnly
+
+--------------------------------------------------
+Configuration pulseDebugAndroidTestImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - pulseDebugAndroidTestImplementation
+
+--------------------------------------------------
+Configuration pulseDebugAndroidTestIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration pulseDebugAndroidTestRuntimeClasspath
+--------------------------------------------------
+Runtime classpath of /pulseDebugAndroidTest.
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = debug
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.category                                    = library
+    - org.gradle.jvm.environment                             = android
+    - org.gradle.usage                                       = java-runtime
+    - org.jetbrains.kotlin.platform.type                     = androidJvm
+Extended Configurations
+    - androidTestDebugImplementation
+    - androidTestDebugRuntimeOnly
+    - androidTestImplementation
+    - androidTestPulseDebugImplementation
+    - androidTestPulseDebugRuntimeOnly
+    - androidTestPulseImplementation
+    - androidTestPulseRuntimeOnly
+    - androidTestRuntimeOnly
+    - pulseDebugAndroidTestCompilationImplementation
+    - pulseDebugAndroidTestCompilationRuntimeOnly
+
+--------------------------------------------------
+Configuration pulseDebugAnnotationProcessorClasspath
+--------------------------------------------------
+Resolved configuration for annotation-processor for variant: pulseDebug
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = debug
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.usage                                       = java-runtime
+Extended Configurations
+    - annotationProcessor
+    - debugAnnotationProcessor
+    - pulseAnnotationProcessor
+    - pulseDebugAnnotationProcessor
+
+--------------------------------------------------
+Configuration pulseDebugApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - pulseDebugApi
+
+--------------------------------------------------
+Configuration pulseDebugCompileClasspath
+--------------------------------------------------
+Compile classpath for /pulseDebug.
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = debug
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.category                                    = library
+    - org.gradle.jvm.environment                             = android
+    - org.gradle.usage                                       = java-api
+    - org.jetbrains.kotlin.platform.type                     = androidJvm
+Extended Configurations
+    - compileOnly
+    - compileOnlyApi
+    - debugCompileOnly
+    - debugCompileOnlyApi
+    - debugImplementation
+    - implementation
+    - pulseCompileOnly
+    - pulseCompileOnlyApi
+    - pulseDebugCompilationCompileOnly
+    - pulseDebugCompilationImplementation
+    - pulseDebugCompileOnly
+    - pulseDebugCompileOnlyApi
+    - pulseDebugImplementation
+    - pulseImplementation
+
+--------------------------------------------------
+Configuration pulseDebugCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - pulseDebugCompileOnly
+
+--------------------------------------------------
+Configuration pulseDebugImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - pulseDebugImplementation
+
+--------------------------------------------------
+Configuration pulseDebugIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration pulseDebugReverseMetadataValues
+--------------------------------------------------
+Metadata Values dependencies for the base Split
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = debug
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.usage                                       = android-reverse-meta-data
+
+--------------------------------------------------
+Configuration pulseDebugRuntimeClasspath
+--------------------------------------------------
+Runtime classpath of /pulseDebug.
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = debug
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.category                                    = library
+    - org.gradle.jvm.environment                             = android
+    - org.gradle.usage                                       = java-runtime
+    - org.jetbrains.kotlin.platform.type                     = androidJvm
+Extended Configurations
+    - debugImplementation
+    - debugRuntimeOnly
+    - implementation
+    - pulseDebugCompilationImplementation
+    - pulseDebugCompilationRuntimeOnly
+    - pulseDebugImplementation
+    - pulseDebugRuntimeOnly
+    - pulseImplementation
+    - pulseRuntimeOnly
+    - runtimeOnly
+
+--------------------------------------------------
+Configuration pulseDebugUnitTestAnnotationProcessorClasspath
+--------------------------------------------------
+Resolved configuration for annotation-processor for variant: pulseDebugUnitTest
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = debug
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.usage                                       = java-runtime
+Extended Configurations
+    - testAnnotationProcessor
+    - testDebugAnnotationProcessor
+    - testPulseAnnotationProcessor
+    - testPulseDebugAnnotationProcessor
+
+--------------------------------------------------
+Configuration pulseDebugUnitTestApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - pulseDebugUnitTestApi
+
+--------------------------------------------------
+Configuration pulseDebugUnitTestCompileClasspath
+--------------------------------------------------
+Compile classpath for /pulseDebugUnitTest.
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = debug
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.category                                    = library
+    - org.gradle.jvm.environment                             = android
+    - org.gradle.usage                                       = java-api
+    - org.jetbrains.kotlin.platform.type                     = androidJvm
+Extended Configurations
+    - debugImplementation
+    - implementation
+    - pulseDebugImplementation
+    - pulseDebugUnitTestCompilationCompileOnly
+    - pulseDebugUnitTestCompilationImplementation
+    - pulseImplementation
+    - testCompileOnly
+    - testDebugCompileOnly
+    - testDebugImplementation
+    - testImplementation
+    - testPulseCompileOnly
+    - testPulseDebugCompileOnly
+    - testPulseDebugImplementation
+    - testPulseImplementation
+
+--------------------------------------------------
+Configuration pulseDebugUnitTestCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - pulseDebugUnitTestCompileOnly
+
+--------------------------------------------------
+Configuration pulseDebugUnitTestImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - pulseDebugUnitTestImplementation
+
+--------------------------------------------------
+Configuration pulseDebugUnitTestIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration pulseDebugUnitTestRuntimeClasspath
+--------------------------------------------------
+Runtime classpath of /pulseDebugUnitTest.
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = debug
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.category                                    = library
+    - org.gradle.jvm.environment                             = android
+    - org.gradle.usage                                       = java-runtime
+    - org.jetbrains.kotlin.platform.type                     = androidJvm
+Extended Configurations
+    - pulseDebugUnitTestCompilationImplementation
+    - pulseDebugUnitTestCompilationRuntimeOnly
+    - testDebugImplementation
+    - testDebugRuntimeOnly
+    - testImplementation
+    - testPulseDebugImplementation
+    - testPulseDebugRuntimeOnly
+    - testPulseImplementation
+    - testPulseRuntimeOnly
+    - testRuntimeOnly
+
+--------------------------------------------------
+Configuration pulseDebugWearBundling
+--------------------------------------------------
+Resolved Configuration for wear app bundling for variant: pulseDebug
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = debug
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.usage                                       = java-runtime
+Extended Configurations
+    - debugWearApp
+    - pulseDebugWearApp
+    - pulseWearApp
+    - wearApp
+
+--------------------------------------------------
+Configuration pulseImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - pulseImplementation
+
+--------------------------------------------------
+Configuration pulseIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration pulseReleaseAnnotationProcessorClasspath
+--------------------------------------------------
+Resolved configuration for annotation-processor for variant: pulseRelease
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = release
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.usage                                       = java-runtime
+Extended Configurations
+    - annotationProcessor
+    - pulseAnnotationProcessor
+    - pulseReleaseAnnotationProcessor
+    - releaseAnnotationProcessor
+
+--------------------------------------------------
+Configuration pulseReleaseApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - pulseReleaseApi
+
+--------------------------------------------------
+Configuration pulseReleaseCompileClasspath
+--------------------------------------------------
+Compile classpath for /pulseRelease.
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = release
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.category                                    = library
+    - org.gradle.jvm.environment                             = android
+    - org.gradle.usage                                       = java-api
+    - org.jetbrains.kotlin.platform.type                     = androidJvm
+Extended Configurations
+    - compileOnly
+    - compileOnlyApi
+    - implementation
+    - pulseCompileOnly
+    - pulseCompileOnlyApi
+    - pulseImplementation
+    - pulseReleaseCompilationCompileOnly
+    - pulseReleaseCompilationImplementation
+    - pulseReleaseCompileOnly
+    - pulseReleaseCompileOnlyApi
+    - pulseReleaseImplementation
+    - releaseCompileOnly
+    - releaseCompileOnlyApi
+    - releaseImplementation
+
+--------------------------------------------------
+Configuration pulseReleaseCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - pulseReleaseCompileOnly
+
+--------------------------------------------------
+Configuration pulseReleaseImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - pulseReleaseImplementation
+
+--------------------------------------------------
+Configuration pulseReleaseIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration pulseReleaseReverseMetadataValues
+--------------------------------------------------
+Metadata Values dependencies for the base Split
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = release
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.usage                                       = android-reverse-meta-data
+
+--------------------------------------------------
+Configuration pulseReleaseRuntimeClasspath
+--------------------------------------------------
+Runtime classpath of /pulseRelease.
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = release
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.category                                    = library
+    - org.gradle.jvm.environment                             = android
+    - org.gradle.usage                                       = java-runtime
+    - org.jetbrains.kotlin.platform.type                     = androidJvm
+Extended Configurations
+    - implementation
+    - pulseImplementation
+    - pulseReleaseCompilationImplementation
+    - pulseReleaseCompilationRuntimeOnly
+    - pulseReleaseImplementation
+    - pulseReleaseRuntimeOnly
+    - pulseRuntimeOnly
+    - releaseImplementation
+    - releaseRuntimeOnly
+    - runtimeOnly
+
+--------------------------------------------------
+Configuration pulseReleaseUnitTestAnnotationProcessorClasspath
+--------------------------------------------------
+Resolved configuration for annotation-processor for variant: pulseReleaseUnitTest
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = release
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.usage                                       = java-runtime
+Extended Configurations
+    - testAnnotationProcessor
+    - testPulseAnnotationProcessor
+    - testPulseReleaseAnnotationProcessor
+    - testReleaseAnnotationProcessor
+
+--------------------------------------------------
+Configuration pulseReleaseUnitTestApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - pulseReleaseUnitTestApi
+
+--------------------------------------------------
+Configuration pulseReleaseUnitTestCompileClasspath
+--------------------------------------------------
+Compile classpath for /pulseReleaseUnitTest.
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = release
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.category                                    = library
+    - org.gradle.jvm.environment                             = android
+    - org.gradle.usage                                       = java-api
+    - org.jetbrains.kotlin.platform.type                     = androidJvm
+Extended Configurations
+    - implementation
+    - pulseImplementation
+    - pulseReleaseImplementation
+    - pulseReleaseUnitTestCompilationCompileOnly
+    - pulseReleaseUnitTestCompilationImplementation
+    - releaseImplementation
+    - testCompileOnly
+    - testImplementation
+    - testPulseCompileOnly
+    - testPulseImplementation
+    - testPulseReleaseCompileOnly
+    - testPulseReleaseImplementation
+    - testReleaseCompileOnly
+    - testReleaseImplementation
+
+--------------------------------------------------
+Configuration pulseReleaseUnitTestCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - pulseReleaseUnitTestCompileOnly
+
+--------------------------------------------------
+Configuration pulseReleaseUnitTestImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - pulseReleaseUnitTestImplementation
+
+--------------------------------------------------
+Configuration pulseReleaseUnitTestIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration pulseReleaseUnitTestRuntimeClasspath
+--------------------------------------------------
+Runtime classpath of /pulseReleaseUnitTest.
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = release
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.category                                    = library
+    - org.gradle.jvm.environment                             = android
+    - org.gradle.usage                                       = java-runtime
+    - org.jetbrains.kotlin.platform.type                     = androidJvm
+Extended Configurations
+    - pulseReleaseUnitTestCompilationImplementation
+    - pulseReleaseUnitTestCompilationRuntimeOnly
+    - testImplementation
+    - testPulseImplementation
+    - testPulseReleaseImplementation
+    - testPulseReleaseRuntimeOnly
+    - testPulseRuntimeOnly
+    - testReleaseImplementation
+    - testReleaseRuntimeOnly
+    - testRuntimeOnly
+
+--------------------------------------------------
+Configuration pulseReleaseWearBundling
+--------------------------------------------------
+Resolved Configuration for wear app bundling for variant: pulseRelease
+
+Attributes
+    - com.android.build.api.attributes.AgpVersionAttr        = 8.7.0
+    - com.android.build.api.attributes.BuildTypeAttr         = release
+    - com.android.build.api.attributes.ProductFlavor:version = pulse
+    - org.gradle.usage                                       = java-runtime
+Extended Configurations
+    - pulseReleaseWearApp
+    - pulseWearApp
+    - releaseWearApp
+    - wearApp
+
+--------------------------------------------------
+Configuration releaseApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - releaseApi
+
+--------------------------------------------------
+Configuration releaseCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - releaseCompileOnly
+
+--------------------------------------------------
+Configuration releaseImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - releaseImplementation
+
+--------------------------------------------------
+Configuration releaseIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration testApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testApi
+
+--------------------------------------------------
+Configuration testCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testCompileOnly
+
+--------------------------------------------------
+Configuration testDebugApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testDebugApi
+
+--------------------------------------------------
+Configuration testDebugCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testDebugCompileOnly
+
+--------------------------------------------------
+Configuration testDebugImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testDebugImplementation
+
+--------------------------------------------------
+Configuration testDebugIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration testFixturesApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testFixturesApi
+
+--------------------------------------------------
+Configuration testFixturesCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testFixturesCompileOnly
+
+--------------------------------------------------
+Configuration testFixturesDebugApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testFixturesDebugApi
+
+--------------------------------------------------
+Configuration testFixturesDebugCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testFixturesDebugCompileOnly
+
+--------------------------------------------------
+Configuration testFixturesDebugImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testFixturesDebugImplementation
+
+--------------------------------------------------
+Configuration testFixturesDebugIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration testFixturesImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testFixturesImplementation
+
+--------------------------------------------------
+Configuration testFixturesIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration testFixturesPulseApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testFixturesPulseApi
+
+--------------------------------------------------
+Configuration testFixturesPulseCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testFixturesPulseCompileOnly
+
+--------------------------------------------------
+Configuration testFixturesPulseImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testFixturesPulseImplementation
+
+--------------------------------------------------
+Configuration testFixturesPulseIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration testFixturesReleaseApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testFixturesReleaseApi
+
+--------------------------------------------------
+Configuration testFixturesReleaseCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testFixturesReleaseCompileOnly
+
+--------------------------------------------------
+Configuration testFixturesReleaseImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testFixturesReleaseImplementation
+
+--------------------------------------------------
+Configuration testFixturesReleaseIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration testImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testImplementation
+
+--------------------------------------------------
+Configuration testIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration testPulseApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testPulseApi
+
+--------------------------------------------------
+Configuration testPulseCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testPulseCompileOnly
+
+--------------------------------------------------
+Configuration testPulseDebugApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testPulseDebugApi
+
+--------------------------------------------------
+Configuration testPulseDebugCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testPulseDebugCompileOnly
+
+--------------------------------------------------
+Configuration testPulseDebugImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testPulseDebugImplementation
+
+--------------------------------------------------
+Configuration testPulseDebugIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration testPulseImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testPulseImplementation
+
+--------------------------------------------------
+Configuration testPulseIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration testPulseReleaseApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testPulseReleaseApi
+
+--------------------------------------------------
+Configuration testPulseReleaseCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testPulseReleaseCompileOnly
+
+--------------------------------------------------
+Configuration testPulseReleaseImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testPulseReleaseImplementation
+
+--------------------------------------------------
+Configuration testPulseReleaseIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Configuration testReleaseApiDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testReleaseApi
+
+--------------------------------------------------
+Configuration testReleaseCompileOnlyDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testReleaseCompileOnly
+
+--------------------------------------------------
+Configuration testReleaseImplementationDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+Extended Configurations
+    - testReleaseImplementation
+
+--------------------------------------------------
+Configuration testReleaseIntransitiveDependenciesMetadata
+--------------------------------------------------
+
+Attributes
+    - org.gradle.category                = library
+    - org.gradle.usage                   = kotlin-metadata
+    - org.jetbrains.kotlin.platform.type = common
+
+--------------------------------------------------
+Compatibility Rules
+--------------------------------------------------
+The following Attributes have compatibility rules defined.
+
+    - artifactType
+    - com.android.build.api.attributes.AgpVersionAttr
+    - org.gradle.dependency.bundling
+    - org.gradle.jvm.environment
+    - org.gradle.jvm.version
+    - org.gradle.libraryelements
+    - org.gradle.plugin.api-version
+    - org.gradle.usage
+    - org.jetbrains.kotlin.localToProject
+    - org.jetbrains.kotlin.platform.type
+
+--------------------------------------------------
+Disambiguation Rules
+--------------------------------------------------
+The following Attributes have disambiguation rules defined.
+
+    - org.gradle.category (1)
+    - org.gradle.dependency.bundling (5)
+    - org.gradle.jvm.environment (6)
+    - org.gradle.jvm.version (3)
+    - org.gradle.libraryelements (4)
+    - org.gradle.plugin.api-version
+    - org.gradle.usage (2)
+    - org.jetbrains.kotlin.localToProject
+    - org.jetbrains.kotlin.platform.type
+
+(#): Attribute disambiguation precedence
+
+
+BUILD SUCCESSFUL in 44s
+1 actionable task: 1 executed

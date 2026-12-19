@@ -19,7 +19,7 @@ class PendingCardRepository(private val pendingCardDao: PendingCardDao) {
         require(card.phoneNumber.isNotBlank()) { "Phone number required for PendingCard" }
         return try {
             pendingCardDao.insertCard(card).also {
-                Timber.d("Inserted PendingCard for ${card.phoneNumber} (id=$it)")
+                Timber.d("Inserted PendingCard (id=$it)")
             }
         } catch (e: Exception) {
             Timber.e(e, "Failed to insert PendingCard")

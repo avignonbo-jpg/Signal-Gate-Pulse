@@ -1,0 +1,12 @@
+@DATE@ — Pre-Play tripwire: PRE-PLAY-CHECKLIST.md and a Gradle guard on release bundles (applicationId decision deferred)
+Who: Claude (Sonnet), chat session (not Manus AI); applied by the owner.
+What: The owner decided (chat, 2026-11) to defer the final Google Play applicationId and to track the rename as a pre-Play item with a reminder in the code. Nothing has been uploaded to Google Play. Added PRE-PLAY-CHECKLIST.md at the repo root (nine unticked items: the applicationId rename with the exact files to change together, removal of the EX-06 debug log, 16 KB check, version identity for the release, EULA and privacy policy, permission register, signing and bundle build, release-candidate gates, store wording; applicationId only, the Kotlin package and namespace stay com.signalgate.pulse). Added a task-graph guard at the end of android/app/build.gradle: building a Play bundle (bundle...Release) fails while the checklist has any unticked "- [ ]" line, the file is missing, or any Kotlin file under app/src/main still has a line ending in "// EX-06"; assembling a release APK (what CI does) only prints a warning. Added comment blocks above the two applicationId lines in android/app/build.gradle; the lines themselves are unchanged, so scripts/check-architecture-drift.sh Rule 0 still matches. Decision D12 is now: deferred to the pre-Play checklist.
+Citation: CONTRACT-v2 §6.1 G-11 / SEC-L1 / INV-021
+Files touched: android/app/build.gradle; PRE-PLAY-CHECKLIST.md; PROJECT_LEDGER.md.
+Layers touched: build configuration only; no Kotlin, manifest or runtime behavior changed.
+Contract consulted: yes — INV-010, INV-021 (release identity), INV-007 and EX-06 in Architecture-Contract.md v2.1; the applicationId pin in scripts/check-architecture-drift.sh Rule 0.
+Validation: sandbox-only. Patch applied cleanly to a scratch copy of the tree; scripts/check-architecture-drift.sh and scripts/check-ledger-updated.sh pass there. The Gradle guard was NOT built or run (no Gradle in the sandbox): CI pending, no device run. Reviewed by hand for Groovy syntax only.
+Status: Ready for commit/push. Do not mark closed until mandatory CI passes, and confirm the release APK job still succeeds and prints the REMINDER line.
+Follow-up needed: (1) after CI, run a bundlePulseRelease build (locally or in a one-off CI job) to see the guard fail as intended; (2) the applicationId rename and the EX-06 removal, before the first Play upload (checklist items 1 and 2).
+Signature: Claude (Sonnet) — @DATE@
+--- End of ledger entry ---
