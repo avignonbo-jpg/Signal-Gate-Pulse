@@ -39,6 +39,24 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-20 — Dashboard design-assets folder and glow code review
+Who: Freebuff coding agent (Buffy); at the owner request
+What: Added `design-assets/` with `shield-sg-dashboard.png` (a copy of the current dashboard shield drawable) and `README.md` with swap steps. Reviewed the dashboard glow code: removed the unused `Color` import from `ConsumerDashboardScreen.kt`; kept both blurred glow passes because the outer pass gives the soft halo and the inner pass gives the brighter bloom near the bars.
+Files touched: design-assets/README.md; design-assets/shield-sg-dashboard.png; android/app/src/main/java/com/signalgate/pulse/ui/screens/ConsumerDashboardScreen.kt; PROJECT_LEDGER.md
+Scope: Design asset source folder and unused-import cleanup only. No behavior, layout, permission, dependency, workflow, manifest, or signing change.
+Validation status: `:app:compilePulseDebugKotlin` succeeded; `scripts/check-architecture-drift.sh` OK; `scripts/check-contract.sh --plan Build-Plan.md` OK (104 rules); `scripts/check-evidence-scope.sh` OK; `git diff --check` clean. No device or emulator available, so the visual change was not observed on a device.
+Status: Local commit on `newbranch`, not pushed. Zip refreshed for owner to push.
+Signature: Freebuff coding agent (Buffy); at the owner request — 2026-12-20
+
+2026-12-20 — Dashboard signal bars glow and SG shield replacement
+Who: Freebuff coding agent (Buffy); at the owner request
+What: Replaced the dashboard top-bar logo with a custom `GlowingSignalBars` composable that draws the same 5-bar cyan-to-blue mark with layered blurred cyan glow behind crisp bars. Replaced the dashboard hero shield image with a new `shield_sg_hero` PNG (silver shield, blue SG with baked cyan glow, black handset, signal arcs) and kept the previous 104.dp hero size. The old `shield_logo.png` stays in use for onboarding, notifications, and the launcher icon.
+Files touched: android/app/src/main/java/com/signalgate/pulse/ui/screens/ConsumerDashboardScreen.kt; android/app/src/main/res/drawable/shield_sg_hero.png; PROJECT_LEDGER.md
+Scope: Dashboard visuals only. No screening, permission, data, dependency, workflow, manifest, or signing change.
+Validation status: `:app:compilePulseDebugKotlin` succeeded; `scripts/check-architecture-drift.sh` OK; `scripts/check-contract.sh --plan Build-Plan.md` OK (104 rules); `scripts/check-evidence-scope.sh` OK; `git diff --check` clean. No device or emulator available, so the visual change was not observed on a device.
+Status: Local commit on `newbranch`, not pushed. Zip refreshed for owner to push.
+Signature: Freebuff coding agent (Buffy); at the owner request — 2026-12-20
+
 2026-12-20 — Dashboard hero shield reduced by about 35%
 Who: Freebuff coding agent (Buffy); at the owner request
 What: Reduced the dashboard hero shield image from 160.dp to 104.dp (about 35% smaller).

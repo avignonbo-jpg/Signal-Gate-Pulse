@@ -3,6 +3,7 @@ package com.signalgate.pulse.ui.screens
 import android.app.role.RoleManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -20,8 +21,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -126,9 +130,7 @@ fun ConsumerDashboardScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_signal_gate_logo),
-                    contentDescription = "SignalGate logo",
+                GlowingSignalBars(
                     modifier = Modifier.size(36.dp)
                 )
                 Column {
@@ -203,9 +205,9 @@ fun ConsumerDashboardScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Glowing shield asset — pre-rendered PNG with baked glow
+                    // SG shield asset — pre-rendered PNG with baked cyan glow on the SG
                     Image(
-                        painter = painterResource(R.drawable.shield_logo),
+                        painter = painterResource(R.drawable.shield_sg_hero),
                         contentDescription = "Shield",
                         modifier = Modifier.size(104.dp)
                     )
@@ -318,6 +320,89 @@ fun ConsumerDashboardScreen(
             // this fixed. See PROJECT_LEDGER.md, 2026-08-15 entry.
 
             Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+}
+
+// ── GlowingSignalBars ─────────────────────────────────────────────────────────
+
+/**
+ * Top-bar signal pulse mark with a cyan neon halo, matching the 5-bar mark
+ * used across the app. Bars use the same short -> tall -> short silhouette and
+ * cyan-to-blue gradient as ic_signal_gate_logo, with blurred glow passes drawn
+ * underneath the crisp core.
+ */
+@Composable
+private fun GlowingSignalBars(
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val scale = size.width / 24f
+        val barStrokeWidth = 2.6f * scale
+        // x, top y, bottom y in the 24-unit viewport of ic_signal_gate_logo
+        val bars = listOf(
+            Triple(4.4f, 9f, 15f),
+            Triple(8.2f, 6f, 18f),
+            Triple(12f, 3f, 21f),
+            Triple(15.8f, 6f, 18f),
+            Triple(19.6f, 9f, 15f)
+        )
+
+        drawIntoCanvas { canvas ->
+            val glowPaint = android.graphics.Paint().apply {
+                isAntiAlias = true
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                setStrokeWidth(barStrokeWidth * 2.2f)
+                setColor(android.graphics.Color.argb(95, 0, 229, 255))
+                maskFilter = android.graphics.BlurMaskFilter(
+                    11f * scale,
+                    android.graphics.BlurMaskFilter.Blur.NORMAL
+                )
+            }
+            bars.forEach { (x, top, bottom) ->
+                canvas.nativeCanvas.drawLine(
+                    x * scale,
+                    top * scale,
+                    x * scale,
+                    bottom * scale,
+                    glowPaint
+                )
+            }
+
+            val innerGlowPaint = android.graphics.Paint().apply {
+                isAntiAlias = true
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                setStrokeWidth(barStrokeWidth * 1.5f)
+                setColor(android.graphics.Color.argb(150, 0, 229, 255))
+                maskFilter = android.graphics.BlurMaskFilter(
+                    5f * scale,
+                    android.graphics.BlurMaskFilter.Blur.NORMAL
+                )
+            }
+            bars.forEach { (x, top, bottom) ->
+                canvas.nativeCanvas.drawLine(
+                    x * scale,
+                    top * scale,
+                    x * scale,
+                    bottom * scale,
+                    innerGlowPaint
+                )
+            }
+        }
+
+        val barBrush = Brush.verticalGradient(
+            colors = listOf(NeonCyan, AccentPrimary),
+            startY = 0f,
+            endY = size.height
+        )
+        bars.forEach { (x, top, bottom) ->
+            drawLine(
+                brush = barBrush,
+                start = Offset(x * scale, top * scale),
+                end = Offset(x * scale, bottom * scale),
+                strokeWidth = barStrokeWidth,
+                cap = StrokeCap.Round
+            )
         }
     }
 }
