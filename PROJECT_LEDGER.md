@@ -39,6 +39,15 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-20 — Dashboard hero shield reduced by about 35%
+Who: Freebuff coding agent (Buffy); at the owner request
+What: Reduced the dashboard hero shield image from 160.dp to 104.dp (about 35% smaller).
+Files touched: android/app/src/main/java/com/signalgate/pulse/ui/screens/ConsumerDashboardScreen.kt; PROJECT_LEDGER.md
+Scope: Dashboard shield image size only. No other layout, logic, permission, dependency, or workflow change.
+Validation status: `:app:compilePulseDebugKotlin` succeeded; `scripts/check-architecture-drift.sh` OK; `scripts/check-contract.sh --plan Build-Plan.md` OK (104 rules); `scripts/check-evidence-scope.sh` OK; `git diff --check` clean. No device or emulator available, so the visual change was not observed on a device.
+Status: Local commit on `newbranch`, not pushed. Zip refreshed for owner to push.
+Signature: Freebuff coding agent (Buffy); at the owner request — 2026-12-20
+
 2026-12-20 — Dashboard shield status no longer flashes INACTIVE on open
 Who: Freebuff coding agent (Buffy); at the owner request
 What: Fixed the dashboard hero card showing red "SHIELD INACTIVE" for a split second on app open even when the call screening role is held. `DashboardViewModel.shieldActive` now starts as `null` (not checked yet) instead of `false`, and `ConsumerDashboardScreen` renders no shield status until the first check completes. The screen also calls `checkShieldStatus(context)` once when it starts, not only on `ON_RESUME`, so the status resolves even when composition happens after the resume event. A granted role now shows active directly with no red flash; an ungranted role still shows red INACTIVE after the check.

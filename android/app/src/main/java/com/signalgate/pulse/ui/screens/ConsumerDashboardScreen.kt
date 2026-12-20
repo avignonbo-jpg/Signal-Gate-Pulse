@@ -207,7 +207,7 @@ fun ConsumerDashboardScreen(
                     Image(
                         painter = painterResource(R.drawable.shield_logo),
                         contentDescription = "Shield",
-                        modifier = Modifier.size(160.dp)
+                        modifier = Modifier.size(104.dp)
                     )
 
                     // shieldActive is null until the first RoleManager read finishes.
