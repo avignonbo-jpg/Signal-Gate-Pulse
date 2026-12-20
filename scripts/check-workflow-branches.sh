@@ -2,16 +2,14 @@
 ##############################################################################
 # SignalGate Pulse — workflow trigger check ("nothing runs on the live branch")
 #
-# Policy: the test-bed branch is where every workflow runs. By owner decision D-7
-# (2026-12-17), read-only checks may also run on pull_request events that target the
-# live branch (consumer-v1), but only for the allowlisted workflow files below. A
-# workflow can reach the live branch in more ways than naming it:
-#   - a branches list that names it (allowed only for pull_request on the allowlist)
+# Policy: the test-bed branch is the only branch where workflows may run. A
+# workflow can reach another branch in more ways than naming it:
+#   - a branches list that names another branch
 #   - a push / pull_request trigger with NO branches filter (it then runs for every branch)
 #   - schedule: and workflow_run: triggers (they run against the repository default branch)
 #   - a checkout step that pins "ref: consumer-v1" (the code under test would not be the
 #     code that triggered the run)
-# Every push / pull_request branches list must also contain the test-bed branch.
+# Every push / pull_request / pull_request_target branches list must list only the test-bed branch.
 #
 # To enable live-branch automation later, change this policy in the same reviewed PR
 # that adds the trigger; do not just delete the check.
@@ -21,7 +19,7 @@
 ##############################################################################
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TESTBED="test/sqlcipher-4.6.1-candidate"; RELEASE="consumer-v1"
+TESTBED="newbranch"; RELEASE="consumer-v1"
 DIR="${PULSE_ROOT:-$(cd "$HERE/.." && pwd)}/.github/workflows"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -33,13 +31,6 @@ done
 python3 - "$TESTBED" "$RELEASE" "$DIR" <<'PY'
 import re, sys, glob, os
 testbed, release, d = sys.argv[1:4]
-# Read-only workflows allowed to run on pull_request events into the live branch.
-PR_READONLY_ALLOWLIST = {
-    'governance-tests.yml',
-    'secret-scan.yml',
-    'dependency-scan.yml',
-    'pulse-ci.yml',
-}
 errors = []
 def uncomment(s): return re.sub(r'\s+#.*$', '', s).strip()
 def indent(s): return len(s) - len(s.lstrip(' '))
@@ -87,13 +78,16 @@ for path in sorted(glob.glob(os.path.join(d, '*.yml')) + glob.glob(os.path.join(
         if vals is None:
             errors.append(f'{name}:{lineno}: "{key}:" has no branches filter, so it runs for every branch including {release}')
         else:
-            live_ok = key == 'pull_request' and name in PR_READONLY_ALLOWLIST
-            if release in vals and not live_ok:
-                errors.append(f'{name}:{lineno}: "{key}:" lists {release}; only allowlisted read-only workflows may run on pull_request into {release}')
-            if testbed not in vals: errors.append(f'{name}:{lineno}: "{key}:" does not list the test-bed branch {testbed}')
+            if release in vals:
+                errors.append(f'{name}:{lineno}: "{key}:" lists {release}; only {testbed} may trigger workflows')
+            elif testbed not in vals:
+                errors.append(f'{name}:{lineno}: "{key}:" does not list the test-bed branch {testbed}')
+            elif vals != [testbed]:
+                extra = ', '.join(v for v in vals if v != testbed)
+                errors.append(f'{name}:{lineno}: "{key}:" lists other branches ({extra}); only {testbed} may trigger workflows')
 if errors:
     print('FAIL:')
     for e in errors: print('  ' + e)
     sys.exit(1)
-print(f'OK: only allowlisted read-only pull_request checks can run on {release}; every push/pull_request list includes {testbed}')
+print(f'OK: only {testbed} may trigger push/pull_request workflows; no workflow lists {release}')
 PY

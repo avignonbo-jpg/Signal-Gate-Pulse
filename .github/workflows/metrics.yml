@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
   pull_request:
     branches:
-      - test/sqlcipher-4.6.1-candidate
+      - newbranch
   push:
     branches:
-      - test/sqlcipher-4.6.1-candidate
+      - newbranch
 permissions:
   contents: read
 
@@ -43,7 +43,7 @@ jobs:
           mkdir -p compose-metrics-output
 
           echo "Starting Compose metrics analysis script..."
-          # Using PulseDebug variant for consumer-v1 branch
+          # Using the PulseDebug variant for newbranch
           if ! ./scripts/analyze-compose-metrics.sh --pulse > compose-metrics-output/script.log 2>&1; then
             echo "Build script failed. Printing logs:"
             cat compose-metrics-output/script.log

@@ -7,7 +7,7 @@ name: SQLCipher 4.6.1 Candidate Instrumented Runtime
 
 on:
   pull_request:
-    branches: [ test/sqlcipher-4.6.1-candidate ]
+    branches: [ newbranch ]
   workflow_dispatch:
 
 permissions:

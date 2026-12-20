@@ -2,9 +2,9 @@ name: Pulse Consumer CI
 
 on:
   push:
-    branches: [ test/sqlcipher-4.6.1-candidate ]
+    branches: [ newbranch ]
   pull_request:
-    branches: [ test/sqlcipher-4.6.1-candidate, consumer-v1 ]
+    branches: [ newbranch ]
 
 permissions:
   contents: read
@@ -129,9 +129,8 @@ jobs:
     name: Pulse Release — Build
     runs-on: ubuntu-latest
     needs: build-and-test
-    # A push to test/sqlcipher-4.6.1-candidate is the only event that builds a
-    # release artifact for verification. Pull requests (including read-only
-    # checks into consumer-v1) must never use release signing material.
+    # A push to newbranch is the only event that builds a release artifact
+    # for verification. Pull requests must never use release signing material.
     if: github.event_name == 'push'
 
     steps:

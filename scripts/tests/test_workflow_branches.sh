@@ -3,7 +3,7 @@
 . "$(dirname "$0")/lib.sh"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 CHK="$REPO_ROOT/scripts/check-workflow-branches.sh"
-TB="test/sqlcipher-4.6.1-candidate"
+TB="newbranch"
 mkfix() { mkdir -p "$TMP/$1"; cat > "$TMP/$1/$2"; }
 run() { bash "$CHK" --dir "$TMP/$1" >"$TMP/o" 2>&1; }
 
@@ -14,10 +14,10 @@ n="$(grep -l "push:\|pull_request:" "$REPO_ROOT"/.github/workflows/*.yml | wc -l
 for f in "$REPO_ROOT"/.github/workflows/*.yml; do
   b="$(basename "$f")"
   if grep -qE 'branches:.*consumer-v1' "$f"; then
-    case "$b" in governance-tests.yml|secret-scan.yml|dependency-scan.yml|pulse-ci.yml) ;; *) fail "$b lists consumer-v1 on a branch trigger but is not allowlisted" ;; esac
+    fail "$b lists consumer-v1 on a branch trigger"
   fi
 done
-pass "only the four allowlisted workflows list consumer-v1 on a branch trigger"
+pass "no workflow lists consumer-v1 on a branch trigger"
 
 echo "[triggers] fixtures that must pass"
 mkfix ok1 a.yml <<YML
@@ -111,9 +111,15 @@ on:
   push:
     branches: [ $TB ]
   pull_request:
-    branches: [ $TB, consumer-v1 ]
+    branches: [ $TB ]
 YML
-run ok4; assert_rc $? 0 "allowlisted workflow may run read-only pull_request checks on consumer-v1"
+run ok4; assert_rc $? 0 "workflow with only the test bed on push and pull_request passes"
+mkfix bad13 other-workflow.yml <<YML
+on:
+  pull_request:
+    branches: [ $TB, some/other-branch ]
+YML
+run bad13; assert_rc $? 1 "workflow listing another branch on pull_request fails"
 mkfix bad10 other-workflow.yml <<YML
 on:
   pull_request:
@@ -125,13 +131,13 @@ on:
   push:
     branches: [ $TB, consumer-v1 ]
 YML
-run bad11; assert_rc $? 1 "allowlisted workflow listing consumer-v1 on push fails"
+run bad11; assert_rc $? 1 "workflow listing consumer-v1 on push fails"
 mkfix bad12 pulse-ci.yml <<YML
 on:
   pull_request_target:
     branches: [ $TB, consumer-v1 ]
 YML
-run bad12; assert_rc $? 1 "allowlisted workflow listing consumer-v1 on pull_request_target fails"
+run bad12; assert_rc $? 1 "workflow listing consumer-v1 on pull_request_target fails"
 
 echo "[triggers] usage errors"
 bash "$CHK" --dir "$TMP/none" >/dev/null 2>&1; assert_rc $? 2 "missing directory exits 2"

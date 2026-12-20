@@ -4,14 +4,13 @@ name: Governance Tests
 # the document layout, the workflow trigger rules, and the fail-closed release
 # signing script. No Gradle, no emulator, no device.
 # The signing test calls keytool, so this job installs a JDK; nothing else needs it.
-# Runs on the test bed, and as a read-only check on pull requests into consumer-v1
-# (owner decision D-7, 2026-12-17). No push trigger on consumer-v1.
+# Runs on push and pull requests for newbranch only.
 
 on:
   push:
-    branches: [ test/sqlcipher-4.6.1-candidate ]
+    branches: [ newbranch ]
   pull_request:
-    branches: [ test/sqlcipher-4.6.1-candidate, consumer-v1 ]
+    branches: [ newbranch ]
   workflow_dispatch:
 
 permissions:

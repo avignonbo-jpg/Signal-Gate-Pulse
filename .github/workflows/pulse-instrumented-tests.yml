@@ -16,9 +16,9 @@ name: Pulse Instrumented Tests
 
 on:
   push:
-    branches: [ test/sqlcipher-4.6.1-candidate ]
+    branches: [ newbranch ]
   pull_request:
-    branches: [ test/sqlcipher-4.6.1-candidate ]
+    branches: [ newbranch ]
 
 permissions:
   contents: read

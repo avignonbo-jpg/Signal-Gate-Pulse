@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   pull_request:
     branches:
-      - test/sqlcipher-4.6.1-candidate
+      - newbranch
 permissions:
   contents: read
 
@@ -50,8 +50,8 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             echo "ref=${{ github.event.pull_request.base.sha }}" >> "$GITHUB_OUTPUT"
           else
-            git fetch origin consumer-v1 --depth=1
-            echo "ref=origin/consumer-v1" >> "$GITHUB_OUTPUT"
+            git fetch origin newbranch --depth=1
+            echo "ref=origin/newbranch" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Check architecture drift
