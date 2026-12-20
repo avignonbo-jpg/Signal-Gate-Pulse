@@ -39,6 +39,15 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-20 — Dashboard shield status no longer flashes INACTIVE on open
+Who: Freebuff coding agent (Buffy); at the owner request
+What: Fixed the dashboard hero card showing red "SHIELD INACTIVE" for a split second on app open even when the call screening role is held. `DashboardViewModel.shieldActive` now starts as `null` (not checked yet) instead of `false`, and `ConsumerDashboardScreen` renders no shield status until the first check completes. The screen also calls `checkShieldStatus(context)` once when it starts, not only on `ON_RESUME`, so the status resolves even when composition happens after the resume event. A granted role now shows active directly with no red flash; an ungranted role still shows red INACTIVE after the check.
+Files touched: android/app/src/main/java/com/signalgate/pulse/ui/dashboard/DashboardViewModel.kt; android/app/src/main/java/com/signalgate/pulse/ui/screens/ConsumerDashboardScreen.kt; PROJECT_LEDGER.md
+Scope: Dashboard shield status display only. No permission, screening, data, dependency, workflow, manifest, or signing change.
+Validation status: `:app:compilePulseDebugKotlin` succeeded (toolchain installed under `/tmp/toolchain`); `scripts/check-architecture-drift.sh` OK; `scripts/check-contract.sh --plan Build-Plan.md` OK (104 rules); `scripts/check-evidence-scope.sh` OK; `git diff --check` clean. No device or emulator available, so the visual change was not observed on a device.
+Status: Local commit on `newbranch`, not pushed. Zip refreshed for owner to push.
+Signature: Freebuff coding agent (Buffy); at the owner request — 2026-12-20
+
 2026-12-19 — Workflows limited to newbranch triggers
 Who: Freebuff coding agent (Buffy); at the owner request
 What: Changed `.github/workflows` triggers so push and pull_request events target only `newbranch`. Removed the `test/sqlcipher-4.6.1-candidate` and `consumer-v1` branch filters. Pointed `crash-diagnostic.yml` job conditions and checkout refs at `newbranch`, and changed the `wp-2-build-gates.yml` dispatch fallback base to `origin/newbranch`. Updated `scripts/check-workflow-branches.sh` so `newbranch` is the only branch allowed in push/pull_request branch filters, and updated its governance test fixtures.

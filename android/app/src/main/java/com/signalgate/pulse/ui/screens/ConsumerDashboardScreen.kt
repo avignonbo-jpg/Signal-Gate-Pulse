@@ -93,8 +93,11 @@ fun ConsumerDashboardScreen(
         }
     }
 
-    // Recheck role on every resume — never cached
+    // Recheck role on every resume — never cached. Check once when the screen
+    // starts too: composition can happen after ON_RESUME has already fired, and
+    // waiting for the next resume would leave the card on the unknown state.
     DisposableEffect(lifecycleOwner) {
+        viewModel.checkShieldStatus(context)
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.checkShieldStatus(context)
@@ -181,7 +184,7 @@ fun ConsumerDashboardScreen(
                     )
                     .border(1.dp, BorderGlass, RoundedCornerShape(20.dp))
                     .then(
-                        if (!shieldActive) {
+                        if (shieldActive == false) {
                             Modifier.clickable {
                                 val roleManager =
                                     context.getSystemService(Context.ROLE_SERVICE) as RoleManager
@@ -207,33 +210,52 @@ fun ConsumerDashboardScreen(
                         modifier = Modifier.size(160.dp)
                     )
 
-                    Text(
-                        text = if (shieldActive) "SHIELD ACTIVE" else "SHIELD INACTIVE",
-                        color = if (shieldActive) TextPrimary else NeonRed,
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
+                    // shieldActive is null until the first RoleManager read finishes.
+                    // Show no status text for that moment so a granted role never
+                    // flashes red "SHIELD INACTIVE" when the app opens.
+                    when (shieldActive) {
+                        true -> {
+                            Text(
+                                text = "SHIELD ACTIVE",
+                                color = TextPrimary,
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            )
 
-                    Text(
-                        text = if (shieldActive)
-                            "Your protection is running\nin the background."
-                        else
-                            "Call screening role not granted.\nTap to restore protection.",
-                        color = TextSecondary,
-                        fontSize = 14.sp,
-                        textAlign = TextAlign.Center
-                    )
+                            Text(
+                                text = "Your protection is running\nin the background.",
+                                color = TextSecondary,
+                                fontSize = 14.sp,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        false -> {
+                            Text(
+                                text = "SHIELD INACTIVE",
+                                color = NeonRed,
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            )
 
-                    if (!shieldActive) {
-                        Text(
-                            text = "MANAGE PERMISSIONS",
-                            color = NeonCyan,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp,
-                            modifier = Modifier.clickable(onClick = onNavigateToPermissionSettings)
-                        )
+                            Text(
+                                text = "Call screening role not granted.\nTap to restore protection.",
+                                color = TextSecondary,
+                                fontSize = 14.sp,
+                                textAlign = TextAlign.Center
+                            )
+
+                            Text(
+                                text = "MANAGE PERMISSIONS",
+                                color = NeonCyan,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp,
+                                modifier = Modifier.clickable(onClick = onNavigateToPermissionSettings)
+                            )
+                        }
+                        null -> Unit
                     }
                 }
             }

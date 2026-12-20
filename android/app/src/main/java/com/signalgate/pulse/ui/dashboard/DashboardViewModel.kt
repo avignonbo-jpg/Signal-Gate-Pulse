@@ -67,10 +67,11 @@ class DashboardViewModel(
     val ledStates: StateFlow<Map<Int, Boolean>> = _ledStates.asStateFlow()
 
     // Shield active = OS has granted ROLE_CALL_SCREENING.
-    // Rechecked on every ON_RESUME via checkShieldStatus(context).
-    // Never cached between resumes — role can be revoked at any time.
-    private val _shieldActive = MutableStateFlow(false)
-    val shieldActive: StateFlow<Boolean> = _shieldActive.asStateFlow()
+    // null = not checked yet, so the dashboard must not show INACTIVE (red)
+    // before the first RoleManager read finishes. Checked when the screen
+    // starts and again on every ON_RESUME — role can be revoked at any time.
+    private val _shieldActive = MutableStateFlow<Boolean?>(null)
+    val shieldActive: StateFlow<Boolean?> = _shieldActive.asStateFlow()
 
     // Calls screened today — wired to CallLogDao.getCallsInRange() (Step 2.5).
     // Refreshed on every ON_RESUME via refreshCounters().
@@ -161,8 +162,9 @@ class DashboardViewModel(
     }
 
     /**
-     * Must be called on every Lifecycle.Event.ON_RESUME from the dashboard screen.
-     * Queries RoleManager directly — never relies on a previously cached value.
+     * Must be called when the dashboard screen starts and on every
+     * Lifecycle.Event.ON_RESUME from it. Queries RoleManager directly —
+     * never relies on a previously cached value.
      * 
      * ROLE_CALL_SCREENING can be revoked at any time (user settings or another app
      * taking the role). Always re-check on resume.
