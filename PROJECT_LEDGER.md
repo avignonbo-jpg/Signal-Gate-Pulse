@@ -39,6 +39,15 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-21 — FLAG_SECURE policy reviewed for screenshot capture
+Who: Freebuff coding agent (Buffy); at the owner request
+What: Confirmed that `MainActivity.kt` applies `WindowManager.LayoutParams.FLAG_SECURE` to the activity window. No debug-only capture exception was applied. AC-UI-003 requires sensitive phone-number, call-log, and digest screens to remain secure or have an explicitly documented exception. Identified the stale no-`FLAG_SECURE` statement in `Source-Of-Truth.md` for separate documentation correction.
+Files touched: PROJECT_LEDGER.md
+Scope: Record-only policy review. No Android source, security behavior, workflow, dependency, manifest, or test change.
+Validation status: `scripts/check-ledger-updated.sh` append-only OK; `scripts/tests/test_record.sh` 26 passed, 0 failed; `git diff --check` clean. No device screenshot or recording run was performed.
+Status: `FLAG_SECURE` remains enabled; screenshot capture remains intentionally blocked pending an approved, documented exception.
+Signature: Freebuff coding agent (Buffy); at the owner request — 2026-12-21
+
 2026-12-20 — (owner); made dashboard image transparent and increased modifier height to 78dp. replaced modifier = Modifier.size(104.dp)
 
 2026-12-20 — Dashboard design-assets folder and glow code review
