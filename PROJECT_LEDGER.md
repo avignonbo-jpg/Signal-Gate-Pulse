@@ -39,6 +39,15 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-21 — Debug-only FLAG_SECURE exception implemented for design capture
+Who: Freebuff coding agent (Buffy); at the owner request
+What: Updated `MainActivity.kt` so debug builds may capture design screenshots/recordings with synthetic or non-production data, while release and release-like builds continue to apply `FLAG_SECURE`. Added `MainActivitySecurityPolicyTest` covering both policy branches. Documented the approved exception in `Architecture-Contract.md` AC-UI-003 and corrected the stale SEC-012 record in `Source-Of-Truth.md`.
+Files touched: android/app/src/main/java/com/signalgate/pulse/MainActivity.kt; android/app/src/test/kotlin/com/signalgate/pulse/MainActivitySecurityPolicyTest.kt; Architecture-Contract.md; Source-Of-Truth.md; PROJECT_LEDGER.md
+Scope: Debug-only design-capture exception. No release security weakening, dependency, manifest, workflow, or production data-policy change.
+Validation status: Focused `MainActivitySecurityPolicyTest` passed; debug unit-test compilation succeeded. Full `:app:testPulseDebugUnitTest` discovered 181 tests, with 140 passing and 41 failing on existing `UnsatisfiedLinkError` native-library environment failures; the new policy tests were not among the failures. `scripts/check-contract.sh --plan Build-Plan.md` OK (104 rules); `scripts/check-architecture-drift.sh` OK; `git diff --check` clean. No device or screenshot test was run.
+Status: Debug capture is permitted only with synthetic/non-production data; release and release-like builds remain protected by `FLAG_SECURE`. CI/device validation remains pending.
+Signature: Freebuff coding agent (Buffy); at the owner request — 2026-12-21
+
 2026-12-21 — FLAG_SECURE policy reviewed for screenshot capture
 Who: Freebuff coding agent (Buffy); at the owner request
 What: Confirmed that `MainActivity.kt` applies `WindowManager.LayoutParams.FLAG_SECURE` to the activity window. No debug-only capture exception was applied. AC-UI-003 requires sensitive phone-number, call-log, and digest screens to remain secure or have an explicitly documented exception. Identified the stale no-`FLAG_SECURE` statement in `Source-Of-Truth.md` for separate documentation correction.

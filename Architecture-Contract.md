@@ -504,6 +504,7 @@ Controls are mapped per rule in Appendix B. MASTG alignment is stated at test-ca
 **AC-UI-003** — MUST: Screens that show phone numbers, call log or digest MUST set FLAG_SECURE (or document an exception).
 - Rationale: Screenshots/recents leakage.
 - Verification: Instrumented UI test + grep gate
+- Approved exception: debug builds may omit FLAG_SECURE for design screenshots and recordings only when using synthetic/non-production data; release and release-like builds MUST retain FLAG_SECURE.
 - Owner layer: UI
 - Severity: High
 

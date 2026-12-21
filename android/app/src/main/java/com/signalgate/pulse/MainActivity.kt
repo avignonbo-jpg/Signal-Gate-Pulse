@@ -20,6 +20,9 @@ import com.signalgate.pulse.ui.navigation.SignalGateNavGraph
 import com.signalgate.pulse.ui.theme.SignalGateTheme
 import kotlinx.coroutines.launch
 
+/** Returns whether sensitive-window protection must be applied for a build. */
+internal fun shouldApplySecureWindow(isDebugBuild: Boolean): Boolean = !isDebugBuild
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         StartupDiagnostics.mark(StartupDiagnostics.Event.ACTIVITY_ON_CREATE_BEGIN)
@@ -30,12 +33,14 @@ class MainActivity : ComponentActivity() {
 
         super.onCreate(savedInstanceState)
 
-        // Prevent call data and app screens from appearing in recents screenshots
-        // or screen recordings.
-        window.setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE
-        )
+        // Debug builds allow design screenshots/recordings with synthetic data only.
+        // Release and release-like builds keep sensitive screens protected.
+        if (shouldApplySecureWindow(BuildConfig.DEBUG)) {
+            window.setFlags(
+                WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_SECURE
+            )
+        }
 
         window.decorView.viewTreeObserver.addOnDrawListener(object : ViewTreeObserver.OnDrawListener {
             private var recorded = false

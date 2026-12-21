@@ -1361,8 +1361,9 @@ inspection (9 constants plus 2 seeded IDs).
                              log text using                                              
                              ClipboardManager.setPrimaryClip.                            
 
-  SEC-012   Screenshot       No FLAG_SECURE occurrence in inspected   VERIFIED-BY-CODE   `grep -RInE 'FLAG_SECURE' android/app/src/main` produced no matches
-            protection       production source.                                          
+  SEC-012   Screenshot       Release and release-like builds apply   VERIFIED-BY-CODE   `MainActivity.kt`: `FLAG_SECURE` is applied when `BuildConfig.DEBUG` is false; debug-only design capture uses synthetic/non-production data
+            protection       FLAG_SECURE; debug-only design capture is
+                             the documented exception.
 
   SEC-013   Biometric        No BiometricPrompt/FingerprintManager    VERIFIED-BY-CODE   `grep -RInE 'BiometricPrompt|FingerprintManager' android/app/src/main` produced no matches
             authentication   occurrence in inspected production                          
