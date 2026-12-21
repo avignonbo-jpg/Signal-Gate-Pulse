@@ -17,8 +17,8 @@ object SourceRecordValidator {
      * outside the accepted length boundary after sanitization.
      */
     fun canonicalizePhone(raw: String?): String? {
-        val sanitized = SanitizationEngine.sanitizePhoneNumber(raw)
-        val canonical = sanitized.replace(Regex("[^0-9+]"), "")
-        return canonical.takeIf { it.length in MIN_PHONE_LENGTH..MAX_PHONE_LENGTH }
+        val canonical = PhoneCanonicalizer.canonicalE164OrNull(raw) ?: return null
+        val digitCount = canonical.length - 1
+        return canonical.takeIf { digitCount in MIN_PHONE_LENGTH..MAX_PHONE_LENGTH }
     }
 }

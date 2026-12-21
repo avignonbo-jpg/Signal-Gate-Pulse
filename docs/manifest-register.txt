@@ -18,14 +18,9 @@ receiver .CallActionReceiver exported=false permission= enabled=
 receiver .PhoneStateReceiver exported=false permission=android.permission.READ_PHONE_STATE enabled=
 receiver .workers.SyncBootReceiver exported=true permission=android.permission.RECEIVE_BOOT_COMPLETED enabled=
 service .SignalGateCallScreeningService exported=true permission=android.permission.BIND_SCREENING_SERVICE enabled=
-uses-permission android.permission.ANSWER_PHONE_CALLS
 uses-permission android.permission.INTERNET
 uses-permission android.permission.POST_NOTIFICATIONS
-uses-permission android.permission.READ_CALL_LOG
 uses-permission android.permission.READ_CONTACTS
-uses-permission android.permission.READ_PHONE_NUMBERS
-uses-permission android.permission.READ_PHONE_STATE
 uses-permission android.permission.RECEIVE_BOOT_COMPLETED
 uses-permission android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
 uses-permission android.permission.VIBRATE
-uses-permission android.permission.WRITE_CALL_LOG

@@ -156,6 +156,13 @@ interface UnifiedEntryDao {
     @Query("DELETE FROM unified_entries WHERE phoneNumber = :phoneNumber AND sourceId = :sourceId")
     suspend fun deleteEntryByNumberAndSource(phoneNumber: String, sourceId: Int)
 
+    @Query("DELETE FROM unified_entries WHERE phoneNumber = :phoneNumber AND action = :action AND sourceId IN (:sourceIds)")
+    suspend fun deleteEntriesByNumberActionAndSources(
+        phoneNumber: String,
+        action: String,
+        sourceIds: List<Int>
+    )
+
     /**
      * Phase 2.6 — Priority-based conflict resolution.
      *
@@ -169,23 +176,30 @@ interface UnifiedEntryDao {
      * a LEFT JOIN so entries with a missing source (shouldn't happen due to FK
      * CASCADE, but defensive) still appear with NULL priority — COALESCE
      * treats them as priority 0, which loses every conflict, which is correct.
+     *
+     * User-approved VIP invariant: ALLOW entries from MANUAL sources (Manual
+     * User Rules and Contacts Allow List) stay visible even when their source
+     * is switched off. Switching a source off must disable its blocks, never
+     * let a broad pattern or external list shadow an explicit user allow.
      */
     @Query("""
         SELECT ue.* FROM unified_entries ue
         LEFT JOIN sources s ON ue.sourceId = s.id
         WHERE ue.phoneNumber = :phoneNumber
-          AND s.isEnabled = 1
-        ORDER BY COALESCE(s.priority, 0) DESC, ue.id ASC
+          AND (s.isEnabled = 1 OR (ue.action = 'ALLOW' AND s.type = 'MANUAL'))
+        ORDER BY COALESCE(s.priority, 0) DESC,
+                 CASE ue.action WHEN 'BLOCK' THEN 0 WHEN 'ALLOW' THEN 1 ELSE 2 END,
+                 ue.id DESC
     """)
     suspend fun findEntriesByPhoneNumberWithPriority(phoneNumber: String): List<UnifiedEntryEntity>
 
     /**
-     * Phase 2.6 — Priority-ordered matching pattern lookup.
-     *
-     * The normalized number is the complete value and phoneNumber is the
-     * candidate prefix, so the LIKE direction intentionally reads
-     * `:normalized LIKE ue.phoneNumber || '%'`. Filtering in SQLite keeps the
-     * screening hot path from materializing every pattern in Kotlin.
+     * Phase 2.6 — Priority-ordered matching pattern lookup, bounded to the
+     * candidate prefixes generated from the canonical number (4–15 digits).
+     * Uses indexed equality (`ue.phoneNumber IN (:prefixes)`) instead of LIKE,
+     * so a hostile or large pattern table cannot force a full scan. Highest
+     * source priority wins; at equal priority the most specific (longest)
+     * prefix wins, then newest row.
      */
     @Query("""
         SELECT ue.* FROM unified_entries ue
@@ -193,10 +207,12 @@ interface UnifiedEntryDao {
         WHERE ue.isPattern = 1
           AND ue.action = 'BLOCK'
           AND s.isEnabled = 1
-          AND :normalized LIKE ue.phoneNumber || '%'
-        ORDER BY COALESCE(s.priority, 0) DESC, ue.id ASC
+          AND ue.phoneNumber IN (:prefixes)
+        ORDER BY COALESCE(s.priority, 0) DESC,
+                 length(ue.phoneNumber) DESC,
+                 ue.id DESC
     """)
-    suspend fun findMatchingBlockPatternsWithPriority(normalized: String): List<UnifiedEntryEntity>
+    suspend fun findMatchingBlockPatternsForPrefixes(prefixes: List<String>): List<UnifiedEntryEntity>
 }
 
 /**

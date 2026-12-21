@@ -1,5 +1,7 @@
 package com.signalgate.pulse.utils
 
+import com.signalgate.pulse.data.security.PhoneCanonicalizer
+
 object PhoneNumberUtils {
 
     /**
@@ -30,9 +32,9 @@ object PhoneNumberUtils {
     }
 
     /**
-     * Normalizes phone number by removing formatting characters
+     * Normalizes a phone number through the single strict canonicalizer.
+     * Returns an empty string when the input is not a valid canonical number.
      */
-    fun normalizePhoneNumber(phoneNumber: String): String {
-        return phoneNumber.replace(Regex("[^0-9+]"), "")
-    }
+    fun normalizePhoneNumber(phoneNumber: String): String =
+        PhoneCanonicalizer.canonicalE164OrNull(phoneNumber) ?: ""
 }

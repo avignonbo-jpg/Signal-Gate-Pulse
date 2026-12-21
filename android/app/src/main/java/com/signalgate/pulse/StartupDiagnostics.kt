@@ -12,11 +12,18 @@ import timber.log.Timber
  * these informational markers out of release logs.
  */
 object StartupDiagnostics {
-    private val processStartNanos = SystemClock.elapsedRealtimeNanos()
+    private val processStartNanos: Long by lazy { nowNanos() }
 
     fun mark(event: Event) {
-        val elapsedMs = (SystemClock.elapsedRealtimeNanos() - processStartNanos) / 1_000_000L
+        val elapsedMs = (nowNanos() - processStartNanos) / 1_000_000L
         Timber.tag("SignalGate").i("STARTUP_CHECKPOINT: event=${event.value}, elapsedMs=$elapsedMs")
+    }
+
+    private fun nowNanos(): Long = try {
+        SystemClock.elapsedRealtimeNanos()
+    } catch (_: RuntimeException) {
+        // Local JVM unit tests use the stubbed android.jar where SystemClock is not mocked.
+        System.nanoTime()
     }
 
     enum class Event(val value: String) {

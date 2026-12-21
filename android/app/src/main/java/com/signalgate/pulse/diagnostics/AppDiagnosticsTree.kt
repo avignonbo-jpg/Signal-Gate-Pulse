@@ -50,7 +50,8 @@ internal class AppDiagnosticsTree(
     private val logcatSink: (priority: Int, tag: String, message: String) -> Unit = { priority, tag, message ->
         Log.println(priority, tag, message)
     },
-    private val clockMillis: () -> Long = { System.currentTimeMillis() }
+    private val clockMillis: () -> Long = { System.currentTimeMillis() },
+    private val messageSanitizer: (String) -> String = { it }
 ) : Timber.Tree() {
     private val lock = Any()
     private val buffer = ArrayDeque<AppLogEntry>(capacity)
@@ -70,10 +71,11 @@ internal class AppDiagnosticsTree(
     internal fun append(priority: Int, tag: String?, message: String, throwable: Throwable? = null) {
         val resolvedTag = (tag?.takeIf(String::isNotBlank) ?: inferTag()).take(MAX_TAG_CHARS)
         val fullMessage = if (throwable == null) message else "$message\n${stackTraceOf(throwable)}"
-        val storedMessage = if (fullMessage.length <= maxMessageChars) {
-            fullMessage
+        val redactedMessage = messageSanitizer(fullMessage)
+        val storedMessage = if (redactedMessage.length <= maxMessageChars) {
+            redactedMessage
         } else {
-            fullMessage.take(maxMessageChars - TRUNCATION_SUFFIX.length) + TRUNCATION_SUFFIX
+            redactedMessage.take(maxMessageChars - TRUNCATION_SUFFIX.length) + TRUNCATION_SUFFIX
         }
         val entry = AppLogEntry(
             id = nextId.incrementAndGet(),
@@ -136,7 +138,10 @@ internal class AppDiagnosticsTree(
 internal object AppLogCapture {
     const val BUFFER_SIZE = 1_000
 
-    private val tree = AppDiagnosticsTree(capacity = BUFFER_SIZE)
+    private val tree = AppDiagnosticsTree(
+        capacity = BUFFER_SIZE,
+        messageSanitizer = LogPrivacy::sanitize
+    )
     private var installed = false
 
     val entries: StateFlow<List<AppLogEntry>>

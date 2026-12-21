@@ -56,5 +56,5 @@ printf 'not xml' > "$MF"; run "x.md" >"$TMP/o" 2>&1; assert_rc $? 1 "unparseable
 echo "[manifest] the real manifest parses and yields the expected surface"
 PULSE_ROOT="$TMP/real" ; mkdir -p "$TMP/real/docs"
 PULSE_ROOT="$TMP/real" PULSE_MANIFEST="$REPO_ROOT/android/app/src/main/AndroidManifest.xml" PULSE_ENTRY_FILES=x bash "$HOOK" >"$TMP/o" 2>&1; assert_rc $? 0 "real manifest produces a register"
-n="$(grep -c '^uses-permission ' "$TMP/real/docs/manifest-register.txt")"; assert_eq "$n" "11" "register lists all 11 uses-permission elements"
+n="$(grep -c '^uses-permission ' "$TMP/real/docs/manifest-register.txt")"; assert_eq "$n" "6" "register lists all 6 uses-permission elements"
 finish

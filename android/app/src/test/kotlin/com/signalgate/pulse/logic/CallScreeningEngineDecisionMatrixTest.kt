@@ -45,6 +45,18 @@ class CallScreeningEngineDecisionMatrixTest {
     }
 
     @Test
+    fun lowConfidenceExternalBlock_mapsToHeuristicFlagAndScreen() = runBlocking {
+        val repository = repositoryReturning(
+            DataSourceRepository.CallDecision("BLOCK", "unsigned feed", 50, "aggregated")
+        )
+
+        val result = CallScreeningEngine(repository).screenCall("+15551234567", null)
+
+        assertEquals(CallTier.HEURISTIC_FLAG, result.tier)
+        assertEquals(ScreeningAction.SCREEN, result.callDecision)
+    }
+
+    @Test
     fun manualBlock_mapsToFederalBlockAndBlock() = runBlocking {
         val repository = repositoryReturning(
             DataSourceRepository.CallDecision("BLOCK", "manual block", 100, "manual_block")

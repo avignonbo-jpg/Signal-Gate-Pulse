@@ -33,7 +33,10 @@ object CallRiskEvaluator {
     // Score weights
     private const val WEIGHT_PER_SOURCE_MATCH = 25
     private const val WEIGHT_STIR_NOT_VERIFIED = 35
-    private const val WEIGHT_STIR_FAILED = 50
+    // 75 crosses the BALANCED (55) and CONSERVATIVE (70) thresholds even when
+    // the gray zone has no source matches. At 50, FAILED never flagged at the
+    // default protection level.
+    private const val WEIGHT_STIR_FAILED = 75
     private const val MAX_SOURCE_CONTRIBUTION = 50
 
     /**
@@ -101,8 +104,14 @@ object CallRiskEvaluator {
     fun evaluate(
         sourcesMatched: Int,
         callDetails: Call.Details? = null
-    ): RiskEvaluation {
-        val stirLevel = getStirAttestation(callDetails)
+    ): RiskEvaluation = evaluateWithAttestation(sourcesMatched, getStirAttestation(callDetails))
+
+    /**
+     * Same evaluation as [evaluate], with the STIR verdict supplied directly.
+     * CallScreeningEngine reads STIR once before the velocity layer and reuses
+     * the same verdict for the risk score, so both layers agree.
+     */
+    fun evaluateWithAttestation(sourcesMatched: Int, stirLevel: String): RiskEvaluation {
         val score = calculateRiskScore(sourcesMatched, stirLevel)
         return RiskEvaluation(
             score = score,

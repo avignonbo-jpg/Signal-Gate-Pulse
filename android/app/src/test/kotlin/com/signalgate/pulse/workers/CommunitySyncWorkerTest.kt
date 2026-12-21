@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
 import com.signalgate.pulse.logic.ReliableSourceManager
+import com.signalgate.pulse.security.ScreeningHealthMonitor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -28,14 +29,20 @@ class CommunitySyncWorkerTest {
 
     private lateinit var context: Context
     private lateinit var manager: ReliableSourceManager
+    private lateinit var screeningHealthMonitor: ScreeningHealthMonitor
 
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         manager = mock()
+        screeningHealthMonitor = mock()
+        runBlocking {
+            whenever(screeningHealthMonitor.verifyAndNotify()).thenReturn(true)
+        }
         startKoin {
             modules(module {
                 single<ReliableSourceManager> { manager }
+                single<ScreeningHealthMonitor> { screeningHealthMonitor }
             })
         }
     }
@@ -83,6 +90,18 @@ class CommunitySyncWorkerTest {
         val result = worker().doWork()
 
         assertTrue(result is ListenableWorker.Result.Retry)
+    }
+
+    @Test
+    fun roleMonitorFailure_doesNotPreventSync(): Unit = runBlocking {
+        whenever(screeningHealthMonitor.verifyAndNotify()).thenThrow(IllegalStateException("monitor failed"))
+        whenever(manager.syncAllFederalSources()).thenReturn(
+            listOf(ReliableSourceManager.SyncResult("FTC", 1, success = true))
+        )
+
+        val result = worker().doWork()
+
+        assertTrue(result is ListenableWorker.Result.Success)
     }
 
     private fun worker(): CommunitySyncWorker {

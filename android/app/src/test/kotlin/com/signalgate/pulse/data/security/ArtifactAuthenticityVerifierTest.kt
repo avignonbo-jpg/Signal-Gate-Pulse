@@ -74,6 +74,23 @@ class ArtifactAuthenticityVerifierTest {
     }
 
     @Test
+    fun olderValidlySignedManifest_isRejectedAsReplay() {
+        val payload = "snapshot".toByteArray()
+        val older = manifestFor(payload, now.minus(1, ChronoUnit.DAYS))
+
+        assertEquals(
+            ArtifactAuthenticityVerifier.Result.Failed("Manifest replay detected"),
+            ArtifactAuthenticityVerifier.verifyForTest(
+                payload,
+                older,
+                publicKeyB64,
+                now,
+                minimumSignedAt = now
+            )
+        )
+    }
+
+    @Test
     fun malformedManifest_isRejected() {
         assertEquals(
             ArtifactAuthenticityVerifier.ResultOrManifest.Failure("Malformed authenticity manifest"),

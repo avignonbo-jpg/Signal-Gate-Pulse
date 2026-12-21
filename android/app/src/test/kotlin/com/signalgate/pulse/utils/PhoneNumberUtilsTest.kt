@@ -7,10 +7,10 @@ class PhoneNumberUtilsTest {
 
     @Test
     fun normalizePhoneNumberRemovesFormattingCorrectly() {
-        // These match your real implementation
         assertEquals("+18005551212", PhoneNumberUtils.normalizePhoneNumber("+1-800-555-1212"))
-        assertEquals("3105551212", PhoneNumberUtils.normalizePhoneNumber("(310) 555-1212"))
-        assertEquals("18005551212", PhoneNumberUtils.normalizePhoneNumber("1.800.555.1212"))
+        assertEquals("+13105551212", PhoneNumberUtils.normalizePhoneNumber("(310) 555-1212"))
+        assertEquals("+18005551212", PhoneNumberUtils.normalizePhoneNumber("1.800.555.1212"))
+        assertEquals("", PhoneNumberUtils.normalizePhoneNumber("555+1234567"))
     }
 
     @Test

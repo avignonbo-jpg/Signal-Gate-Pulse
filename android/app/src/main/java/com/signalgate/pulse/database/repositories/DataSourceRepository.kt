@@ -2,7 +2,10 @@ package com.signalgate.pulse.database.repositories
 
 import com.signalgate.pulse.StartupDiagnostics
 import com.signalgate.pulse.data.security.BloomFilterEngine
+import com.signalgate.pulse.data.security.PhoneCanonicalizer
+import com.signalgate.pulse.data.security.RulePatternValidator
 import com.signalgate.pulse.data.security.SanitizationEngine
+import java.util.concurrent.atomic.AtomicLong
 import com.signalgate.pulse.database.daos.SourceDao
 import com.signalgate.pulse.database.daos.UnifiedEntryDao
 import com.signalgate.pulse.database.entities.SourceEntity
@@ -10,6 +13,8 @@ import com.signalgate.pulse.database.entities.SourceType
 import com.signalgate.pulse.database.entities.UnifiedEntryEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * DataSourceRepository — single source of truth for data source and entry operations.
@@ -32,7 +37,7 @@ import kotlinx.coroutines.flow.map
  * Bloom fast-pass (this session):
  * getCallDecision() now checks two BloomFilterEngine instances before touching
  * Room at all — [bloomFilter] for exact phone numbers, [patternBloomFilter] for
- * block-pattern prefixes (see matchesAnyPatternPrefix()). Both are populated at
+ * block-pattern prefixes (see patternPrefixes()). Both are populated at
  * the explicit post-commit rebuild path in this class, so every manual rule,
  * contacts import, and federal sync (CSV or FTC JSON API) can update the filters
  * only after its authoritative DB write has completed.
@@ -100,10 +105,19 @@ class DataSourceRepository(
          * spike.
          */
         private const val REHYDRATION_PAGE_SIZE = 1_000
+
+        /** Maximum number of pattern/prefix rows accepted in one authoritative write batch. */
+        const val MAX_PATTERN_RULES = 50_000
     }
 
     @Volatile
     private var bloomReady = false
+
+    // Serializes rebuilds and lets a rebuild detect a write that landed while it
+    // was paging. Without this, a stale rebuild could set bloomReady=true after
+    // a concurrent insert had already set it false, hiding the new rule.
+    private val bloomRebuildMutex = Mutex()
+    private val bloomGeneration = AtomicLong(0L)
 
     fun getAllSources(): Flow<List<SourceEntity>> = sourceDao.getAllSources()
 
@@ -201,18 +215,36 @@ class DataSourceRepository(
      * mutates Bloom state and is safe to call inside a surrounding Room transaction.
      */
     suspend fun insertEntriesAuthoritative(entries: List<UnifiedEntryEntity>) {
-        bloomReady = false
         if (entries.isEmpty()) return
 
-        val sanitizedEntries = entries.map { entry ->
+        val patternCount = entries.count { it.isPattern }
+        require(patternCount <= MAX_PATTERN_RULES) {
+            "Authoritative rule write rejected: pattern set exceeds cap of $MAX_PATTERN_RULES"
+        }
+
+        val canonicalEntries = entries.map { entry ->
+            val canonical = if (entry.isPattern) {
+                RulePatternValidator.canonicalPrefixOrNull(entry.phoneNumber)
+            } else {
+                PhoneCanonicalizer.canonicalE164OrNull(entry.phoneNumber)
+            }
+            require(canonical != null) {
+                if (entry.isPattern) {
+                    "Authoritative rule write rejected: invalid pattern prefix in batch of ${entries.size}"
+                } else {
+                    "Authoritative rule write rejected: invalid phone number in batch of ${entries.size}"
+                }
+            }
             entry.copy(
-                phoneNumber = normalizePhoneNumber(entry.phoneNumber),
+                phoneNumber = canonical,
                 category = entry.category?.let { SanitizationEngine.sanitizeTextField(it) },
                 metadata = entry.metadata?.let { SanitizationEngine.sanitizeTextField(it) }
             )
         }
 
-        entryDao.insertEntries(sanitizedEntries)
+        bloomReady = false
+        bloomGeneration.incrementAndGet()
+        entryDao.insertEntries(canonicalEntries)
     }
 
     /**
@@ -241,6 +273,9 @@ class DataSourceRepository(
      *    — First BLOCK entry wins if no ALLOW entry outranks it.
      *    This correctly handles: user marks not-spam (MANUAL priority 100 ALLOW)
      *    while federal list has it BLOCK (priority 85) → ALLOW wins.
+     *    User-approved ALLOW entries from MANUAL sources stay active even when
+     *    their source is disabled, so a switched-off Contacts Allow List cannot
+     *    let a pattern or external block shadow a VIP.
      *
      * 3. Pattern/prefix check with priority ordering. Only reached if step 2
      *    found no exact match. Highest-priority pattern wins.
@@ -264,17 +299,18 @@ class DataSourceRepository(
      * new decision path.
      */
     suspend fun getCallDecision(rawNumber: String): CallDecision {
-        val normalized = normalizePhoneNumber(rawNumber)
-        if (normalized.isBlank()) {
-            return CallDecision("ALLOW", "Invalid number", 0, "default")
-        }
+        val normalized = PhoneCanonicalizer.canonicalE164OrNull(rawNumber)
+            ?: return CallDecision("ALLOW", "Invalid number", 0, "default")
 
-        // Step 1.5: bloom fast-pass. See class doc + matchesAnyPatternPrefix() for
+
+        // Step 1.5: bloom fast-pass. See class doc + patternPrefixes() for
         // why a negative result is a guarantee, not a guess — but only once
         // rehydration has actually finished. Not ready yet → behave exactly as
         // if bloom filters didn't exist (always fall through to Room below).
+        val candidatePatternPrefixes = patternPrefixes(normalized)
         val mightHaveExactEntry = !bloomReady || bloomFilter.mightContain(normalized)
-        val mightMatchPattern = !bloomReady || matchesAnyPatternPrefix(normalized)
+        val mightMatchPattern = candidatePatternPrefixes.isNotEmpty() &&
+            (!bloomReady || candidatePatternPrefixes.any { patternBloomFilter.mightContain(it) })
         if (!mightHaveExactEntry && !mightMatchPattern) {
             return CallDecision("ALLOW", "No rule matched (bloom fast-pass)", 0, "default")
         }
@@ -311,7 +347,7 @@ class DataSourceRepository(
             // the bounded prefix selection so large pattern datasets are not
             // materialized into the screening service process.
             val matchedPattern = entryDao
-                .findMatchingBlockPatternsWithPriority(normalized)
+                .findMatchingBlockPatternsForPrefixes(candidatePatternPrefixes)
                 .firstOrNull()
             if (matchedPattern != null) {
                 return CallDecision(
@@ -334,29 +370,28 @@ class DataSourceRepository(
      * equality. To use a bloom filter safely for this without introducing false
      * negatives, insertEntry() stores the *pattern string itself* (e.g. "+1900")
      * as a member of [patternBloomFilter] — not the numbers it would match. Here,
-     * the check is flipped: every prefix of the incoming number is tested for
-     * exact membership. If "+1900" was ever inserted as a pattern, the prefix
-     * "+1900" of an incoming "+19005551234" call is an exact string match, and a
-     * bloom filter cannot miss an exact match that was actually inserted — so a
-     * "no prefix matched" result here is a hard guarantee that Step 3's DB query
-     * would find nothing, not a probabilistic guess.
+     * the check is flipped: every valid candidate prefix of the incoming number
+     * (4–15 digits) is tested for exact membership. If "+1900" was ever inserted
+     * as a pattern, the prefix "+1900" of an incoming "+19005551234" call is an
+     * exact string match, and a bloom filter cannot miss an exact match that was
+     * actually inserted — so a "no prefix matched" result here is a hard
+     * guarantee that Step 3's DB query would find nothing.
      *
      * The reverse isn't guaranteed: a hit may be a false positive on a prefix
      * that was never actually inserted (~2% by design). That's fine — a hit just
      * means "don't skip Step 3's DB query", exactly as if bloom weren't involved.
      *
-     * Bounded to normalized.length iterations (a sanitized number, ≤ ~16 chars),
-     * so worst case is ~16 cheap hash computations — far cheaper than the DB
-     * query it's guarding.
+     * Bounded to at most 12 candidate prefixes (4–15 digits), so worst case is
+     * cheap hash computations — far cheaper than the DB query it's guarding.
      */
-    private fun matchesAnyPatternPrefix(normalized: String): Boolean {
-        if (normalized.isEmpty()) return false
-        for (len in 1..normalized.length) {
-            if (patternBloomFilter.mightContain(normalized.substring(0, len))) {
-                return true
-            }
+    private fun patternPrefixes(normalized: String): List<String> {
+        if (!normalized.startsWith("+")) return emptyList()
+        val digits = normalized.length - 1
+        if (digits < RulePatternValidator.MIN_DIGITS) return emptyList()
+        val maxDigits = minOf(digits, RulePatternValidator.MAX_DIGITS)
+        return (RulePatternValidator.MIN_DIGITS..maxDigits).map { length ->
+            normalized.substring(0, length + 1)
         }
-        return false
     }
 
     /**
@@ -389,8 +424,9 @@ class DataSourceRepository(
      * keeps peak heap bounded regardless of table size; see the DAO method's
      * doc for why ORDER BY id makes paging safe against concurrent writes.
      */
-    suspend fun rehydrateBloomFilters() {
+    suspend fun rehydrateBloomFilters() = bloomRebuildMutex.withLock {
         StartupDiagnostics.mark(StartupDiagnostics.Event.BLOOM_REHYDRATION_BEGIN)
+        val generation = bloomGeneration.incrementAndGet()
         bloomReady = false
         bloomFilter.clear()
         patternBloomFilter.clear()
@@ -409,7 +445,9 @@ class DataSourceRepository(
             offset += page.size
         }
 
-        bloomReady = true
+        if (bloomGeneration.get() == generation) {
+            bloomReady = true
+        }
         StartupDiagnostics.mark(StartupDiagnostics.Event.BLOOM_READY)
     }
 
@@ -426,26 +464,6 @@ class DataSourceRepository(
      */
     private suspend fun isManualSource(sourceId: Int): Boolean {
         return SourceType.fromPersisted(sourceDao.getSourceById(sourceId)?.type ?: "") == SourceType.MANUAL
-    }
-
-    /**
-     * Security fix (audit finding): previously stripped characters with a private
-     * `[^0-9+\s]` regex and never called SanitizationEngine — a second, divergent
-     * sanitizer sitting right next to the canonical one. Now the raw input is
-     * always passed through SanitizationEngine.sanitizePhoneNumber() first (strips
-     * anything outside the audited allowlist and enforces the 30-char cap), and
-     * the E.164 shaping below operates only on that already-sanitized string.
-     */
-    private fun normalizePhoneNumber(raw: String): String {
-        val safe = SanitizationEngine.sanitizePhoneNumber(raw)
-        if (safe.isBlank()) return ""
-        var cleaned = safe.replace(Regex("[^0-9+]"), "").trim()
-        if (cleaned.startsWith("1") && cleaned.length == 11) {
-            cleaned = "+$cleaned"
-        } else if (!cleaned.startsWith("+")) {
-            cleaned = "+1$cleaned"
-        }
-        return cleaned
     }
 
     data class CallDecision(

@@ -3,10 +3,12 @@ package com.signalgate.pulse.data.security
 import java.io.BufferedReader
 import java.io.InputStream
 import java.io.InputStreamReader
+import java.io.Reader
 
 class SecureCsvParser {
     companion object {
         const val MAX_ROWS = 2_000_000
+        const val MAX_LINE_CHARS = 4_096
     }
 
     /**
@@ -16,7 +18,11 @@ class SecureCsvParser {
      */
     fun streamRows(inputStream: InputStream, onRowParsed: (String) -> Unit) {
         BufferedReader(InputStreamReader(inputStream, Charsets.UTF_8)).use { reader ->
-            streamRecords(reader, columnIndex = 0, onRowParsed = onRowParsed)
+            streamRecords(
+                BoundedLineReader(reader, MAX_LINE_CHARS),
+                columnIndex = 0,
+                onRowParsed = onRowParsed
+            )
         }
     }
 
@@ -31,17 +37,18 @@ class SecureCsvParser {
         onRowParsed: (String) -> Unit
     ) {
         BufferedReader(InputStreamReader(inputStream, Charsets.UTF_8)).use { reader ->
-            val headerLine = reader.readLine()
+            val bounded = BoundedLineReader(reader, MAX_LINE_CHARS)
+            val headerLine = bounded.readLine()
                 ?: throw IllegalArgumentException("CSV source is missing required header: $requiredHeader")
             val columnIndex = parseRecord(headerLine)
                 .indexOfFirst { it.trim().equals(requiredHeader, ignoreCase = true) }
             require(columnIndex >= 0) { "CSV source is missing required header: $requiredHeader" }
-            streamRecords(reader, columnIndex, onRowParsed)
+            streamRecords(bounded, columnIndex, onRowParsed)
         }
     }
 
     private fun streamRecords(
-        reader: BufferedReader,
+        reader: BoundedLineReader,
         columnIndex: Int,
         onRowParsed: (String) -> Unit
     ) {
@@ -105,8 +112,9 @@ class SecureCsvParser {
         inputStream: InputStream,
         onRowParsed: suspend (String) -> Unit
     ) {
-        val reader = BufferedReader(InputStreamReader(inputStream, Charsets.UTF_8))
+        val rawReader = BufferedReader(InputStreamReader(inputStream, Charsets.UTF_8))
         try {
+            val reader = BoundedLineReader(rawReader, MAX_LINE_CHARS)
             var line: String? = reader.readLine()
             var rowCount = 0
             while (line != null) {
@@ -125,7 +133,48 @@ class SecureCsvParser {
                 line = reader.readLine()
             }
         } finally {
-            reader.close()
+            rawReader.close()
+        }
+    }
+
+    /**
+     * Bounded line reader. It reads from a shared char buffer and fails as soon
+     * as a line exceeds [maxChars], so an overlong line cannot allocate without
+     * limit before a check runs.
+     */
+    private class BoundedLineReader(
+        private val reader: Reader,
+        private val maxChars: Int
+    ) {
+        private val buffer = CharArray(8_192)
+        private var position = 0
+        private var limit = 0
+
+        fun readLine(): String? {
+            val line = StringBuilder()
+            var sawAny = false
+            while (true) {
+                val next = readChar()
+                if (next == -1) return if (sawAny) line.toString() else null
+                sawAny = true
+                val ch = next.toChar()
+                if (ch == '\n') return line.toString()
+                line.append(ch)
+                if (line.length > maxChars) {
+                    throw CsvResourceLimitExceededException(
+                        "CSV source line exceeded $maxChars character limit"
+                    )
+                }
+            }
+        }
+
+        private fun readChar(): Int {
+            if (position >= limit) {
+                limit = reader.read(buffer)
+                position = 0
+                if (limit <= 0) return -1
+            }
+            return buffer[position++].code
         }
     }
 }

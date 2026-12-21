@@ -27,6 +27,19 @@ class SecureCsvParserLimitTest {
     }
 
     @Test
+    fun overlongLine_isHardFailureBeforeUnboundedAllocation() {
+        val line = "A".repeat(SecureCsvParser.MAX_LINE_CHARS + 1)
+        val failure = assertThrows(CsvResourceLimitExceededException::class.java) {
+            SecureCsvParser().streamRows(ByteArrayInputStream(line.toByteArray())) { }
+        }
+
+        assertEquals(
+            "CSV source line exceeded ${SecureCsvParser.MAX_LINE_CHARS} character limit",
+            failure.message
+        )
+    }
+
+    @Test
     fun rowLimitExceeded_isHardFailure() {
         var callbackCount = 0
         val parser = SecureCsvParser()

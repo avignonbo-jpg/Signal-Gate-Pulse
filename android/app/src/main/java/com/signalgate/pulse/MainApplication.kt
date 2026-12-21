@@ -7,6 +7,7 @@ import com.signalgate.pulse.di.appModule
 import com.signalgate.pulse.di.initializeDatabase
 import com.signalgate.pulse.di.rehydrateBloomFiltersInBackground
 import com.signalgate.pulse.di.runRetentionMaintenanceInBackground
+import com.signalgate.pulse.di.verifyScreeningHealthInBackground
 import com.signalgate.pulse.diagnostics.AppLogCapture
 import com.signalgate.pulse.security.SecurityUtils
 import com.signalgate.pulse.ui.notifications.NotificationChannelManager
@@ -101,6 +102,7 @@ class MainApplication : Application(), Configuration.Provider {
         // internally, so they never race the initialization above.
         rehydrateBloomFiltersInBackground(applicationScope)
         runRetentionMaintenanceInBackground(applicationScope)
+        verifyScreeningHealthInBackground(applicationScope)
 
         // Phase 4.8: register all notification channels before any notification fires.
         // createAllChannels() is a no-op on API < 26 and safe to call repeatedly.

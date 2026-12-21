@@ -13,7 +13,8 @@
 package com.signalgate.pulse.logic
 
 import androidx.room.withTransaction
-import com.signalgate.pulse.data.security.SanitizationEngine
+import com.signalgate.pulse.data.security.PhoneCanonicalizer
+import com.signalgate.pulse.data.security.RulePatternValidator
 import com.signalgate.pulse.database.SignalGateDatabase
 import com.signalgate.pulse.database.daos.UnifiedEntryDao
 import com.signalgate.pulse.database.entities.UnifiedEntryEntity
@@ -79,10 +80,12 @@ class SecurityRuleRepository(
      * DAO write.
      */
     suspend fun addManualBlock(phoneNumber: String, reason: String = "Manual Block") {
+        val canonical = requireCanonical(phoneNumber)
+        removeConflictingRules(canonical, oppositeAction = "ALLOW")
         dataSourceRepository.insertEntriesAuthoritative(
             listOf(
                 UnifiedEntryEntity(
-                    phoneNumber = phoneNumber,
+                    phoneNumber = canonical,
                     action = "BLOCK",
                     sourceId = manualSourceId(),
                     category = "Manual",
@@ -94,12 +97,43 @@ class SecurityRuleRepository(
         dataSourceRepository.rebuildDerivedIndexes()
     }
 
-    /** See addManualBlock() doc — same authoritative-write / raw-reason rules apply. */
-    suspend fun addManualAllow(phoneNumber: String, reason: String = "Manual Allow") {
+    /**
+     * Adds a manual prefix BLOCK rule. The prefix is validated as a canonical
+     * E.164 prefix (4–15 digits, no wildcards or whitespace) before it reaches
+     * the authoritative write boundary. Confidence >= 70 maps to
+     * HEURISTIC_BLOCK; lower confidence maps to HEURISTIC_FLAG/SCREEN.
+     */
+    suspend fun addManualBlockPattern(
+        prefix: String,
+        reason: String = "Manual Block Pattern",
+        confidence: Int = 100
+    ) {
+        val canonicalPrefix = RulePatternValidator.canonicalPrefixOrNull(prefix)
+            ?: throw IllegalArgumentException("Invalid block pattern prefix")
         dataSourceRepository.insertEntriesAuthoritative(
             listOf(
                 UnifiedEntryEntity(
-                    phoneNumber = phoneNumber,
+                    phoneNumber = canonicalPrefix,
+                    action = "BLOCK",
+                    sourceId = manualSourceId(),
+                    isPattern = true,
+                    category = "Manual",
+                    confidence = confidence,
+                    metadata = reason
+                )
+            )
+        )
+        dataSourceRepository.rebuildDerivedIndexes()
+    }
+
+    /** See addManualBlock() doc — same authoritative-write / raw-reason rules apply. */
+    suspend fun addManualAllow(phoneNumber: String, reason: String = "Manual Allow") {
+        val canonical = requireCanonical(phoneNumber)
+        removeConflictingRules(canonical, oppositeAction = "BLOCK")
+        dataSourceRepository.insertEntriesAuthoritative(
+            listOf(
+                UnifiedEntryEntity(
+                    phoneNumber = canonical,
                     action = "ALLOW",
                     sourceId = manualSourceId(),
                     category = "Manual",
@@ -111,6 +145,25 @@ class SecurityRuleRepository(
         dataSourceRepository.rebuildDerivedIndexes()
     }
 
+    private fun requireCanonical(raw: String): String =
+        PhoneCanonicalizer.canonicalE164OrNull(raw)
+            ?: throw IllegalArgumentException("Invalid phone number for a manual rule")
+
+    /**
+     * A new explicit manual decision replaces any earlier manual or contacts
+     * decision for the same number in the opposite direction. The exact-match
+     * query also ranks BLOCK ahead of ALLOW at equal source priority.
+     */
+    private suspend fun removeConflictingRules(canonicalNumber: String, oppositeAction: String) {
+        val contactsId = settingRepository.getSettingValue("contacts_source_id")?.toIntOrNull()
+        val sourceIds = listOfNotNull(manualSourceId(), contactsId)
+        unifiedEntryDao.deleteEntriesByNumberActionAndSources(
+            phoneNumber = canonicalNumber,
+            action = oppositeAction,
+            sourceIds = sourceIds
+        )
+    }
+
     /**
      * Adds an allow rule imported from the contacts provider while preserving
      * the dedicated contacts source attribution. The write still passes through
@@ -118,10 +171,11 @@ class SecurityRuleRepository(
      * post-commit derived-index rebuild.
      */
     suspend fun addContactAllow(phoneNumber: String, sourceId: Int, displayName: String) {
+        val canonical = requireCanonical(phoneNumber)
         dataSourceRepository.insertEntriesAuthoritative(
             listOf(
                 UnifiedEntryEntity(
-                    phoneNumber = phoneNumber,
+                    phoneNumber = canonical,
                     action = "ALLOW",
                     sourceId = sourceId,
                     category = "Contact",
@@ -149,8 +203,13 @@ class SecurityRuleRepository(
         sourceId: Int
     ) {
         if (contacts.isEmpty()) return
+        val canonicalContacts = contacts.mapNotNull { (phoneNumber, displayName) ->
+            val canonical = PhoneCanonicalizer.canonicalE164OrNull(phoneNumber) ?: return@mapNotNull null
+            canonical to displayName
+        }
+        if (canonicalContacts.isEmpty()) return
         dataSourceRepository.insertEntriesAuthoritative(
-            contacts.map { (phoneNumber, displayName) ->
+            canonicalContacts.map { (phoneNumber, displayName) ->
                 UnifiedEntryEntity(
                     phoneNumber = phoneNumber,
                     action = "ALLOW",
@@ -176,7 +235,8 @@ class SecurityRuleRepository(
      * decision) still holds even though this write skips insertEntry().
      */
     suspend fun removeRule(phoneNumber: String) {
-        unifiedEntryDao.deleteEntryByNumberAndSource(normalize(phoneNumber), manualSourceId())
+        val canonical = PhoneCanonicalizer.canonicalE164OrNull(phoneNumber) ?: return
+        unifiedEntryDao.deleteEntryByNumberAndSource(canonical, manualSourceId())
     }
 
     suspend fun getAllUserRules(): List<UnifiedEntryEntity> =
@@ -311,6 +371,15 @@ class SecurityRuleRepository(
         }
     }
 
+    /** Last accepted signed-manifest timestamp for a source, used as a replay floor. */
+    suspend fun getLastAcceptedSignedAt(sourceId: Int): String? =
+        settingRepository.getSettingValue("source_${sourceId}_last_signed_at")
+
+    /** Stores the signed-manifest timestamp after the signed snapshot is accepted. */
+    suspend fun recordAcceptedSignedAt(sourceId: Int, signedAt: String) {
+        settingRepository.setSetting("source_${sourceId}_last_signed_at", signedAt)
+    }
+
     /** Marks a source as syncing before any network or parser work begins. */
     suspend fun beginSourceSync(sourceId: Int): Long {
         val timestamp = System.currentTimeMillis()
@@ -335,21 +404,6 @@ class SecurityRuleRepository(
         )
     }
 
-    /**
-     * Mirrors DataSourceRepository's private normalizePhoneNumber() exactly,
-     * so a removeRule() lookup matches whatever insertEntry() actually
-     * stored. Duplicated rather than exposed from DataSourceRepository
-     * because that method is private there by design — if a third caller
-     * ever needs this, promote it to a shared Cross-Cutting util (§4) rather
-     * than adding a second copy-paste.
-     */
-    private fun normalize(raw: String): String {
-        val safe = SanitizationEngine.sanitizePhoneNumber(raw)
-        var cleaned = safe.replace(Regex("[^0-9+]"), "")
-        if (cleaned.startsWith("1") && cleaned.length == 11) cleaned = "+$cleaned"
-        else if (!cleaned.startsWith("+")) cleaned = "+1$cleaned"
-        return cleaned
-    }
 }
 
 sealed interface SnapshotActivationResult {

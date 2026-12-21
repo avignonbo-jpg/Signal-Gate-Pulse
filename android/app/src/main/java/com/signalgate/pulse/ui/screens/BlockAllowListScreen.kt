@@ -39,9 +39,19 @@ fun BlockAllowListScreen(viewModel: BlockedNumbersViewModel = koinViewModel()) {
     val isLoading by viewModel.isLoading.collectAsState()
     val formError by viewModel.formError.collectAsState()
     val isAddSheetVisible by viewModel.isAddSheetVisible.collectAsState()
+    val isPatternSheetVisible by viewModel.isPatternSheetVisible.collectAsState()
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Block / Allow Lists") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Block / Allow Lists") },
+                actions = {
+                    TextButton(onClick = { viewModel.showPatternSheet() }) {
+                        Text("Add Prefix")
+                    }
+                }
+            )
+        },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { viewModel.showAddSheet() },
@@ -99,7 +109,7 @@ fun BlockAllowListScreen(viewModel: BlockedNumbersViewModel = koinViewModel()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
                         if (searchQuery.isBlank()) {
-                            "No manual rules yet. Tap \"Add Number\" to block or allow a number."
+                            "No manual rules yet. Tap \"Add Number\" or \"Add Prefix\" to create one."
                         } else {
                             "No numbers match \"$searchQuery\"."
                         }
@@ -126,6 +136,14 @@ fun BlockAllowListScreen(viewModel: BlockedNumbersViewModel = koinViewModel()) {
             onConfirm = { number, action, reason -> viewModel.addRule(number, action, reason) }
         )
     }
+
+    if (isPatternSheetVisible) {
+        AddPatternBottomSheet(
+            error = formError,
+            onDismiss = { viewModel.hidePatternSheet() },
+            onConfirm = { prefix, reason -> viewModel.addPatternRule(prefix, reason) }
+        )
+    }
 }
 
 @Composable
@@ -138,7 +156,7 @@ private fun RuleRow(rule: UnifiedEntryEntity, onDelete: () -> Unit) {
             ) {
                 Text(rule.phoneNumber, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = rule.action,
+                    text = if (rule.isPattern) "${rule.action} · PREFIX" else rule.action,
                     color = actionColor(rule.action),
                     style = MaterialTheme.typography.labelMedium
                 )
@@ -224,6 +242,59 @@ private fun AddRuleBottomSheet(
                 TextButton(onClick = onDismiss) { Text("Cancel") }
                 Spacer(Modifier.width(8.dp))
                 Button(onClick = { onConfirm(number, action, reason) }) { Text("Save") }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddPatternBottomSheet(
+    error: String?,
+    onDismiss: () -> Unit,
+    onConfirm: (prefix: String, reason: String) -> Unit
+) {
+    var prefix by remember { mutableStateOf("") }
+    var reason by remember { mutableStateOf("") }
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
+            Text("Block Prefix", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Blocks any number that starts with this prefix. Use + and 4 to 15 digits.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Spacer(Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = prefix,
+                onValueChange = { prefix = it },
+                label = { Text("Prefix (for example +1900)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = reason,
+                onValueChange = { reason = it },
+                label = { Text("Note (optional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            if (error != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+
+            Spacer(Modifier.height(20.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = { onConfirm(prefix, reason) }) { Text("Save") }
             }
             Spacer(Modifier.height(12.dp))
         }

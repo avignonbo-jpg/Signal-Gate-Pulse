@@ -1,5 +1,6 @@
 package com.signalgate.pulse.database.repositories
 
+import com.signalgate.pulse.data.security.PhoneCanonicalizer
 import com.signalgate.pulse.database.daos.PendingCardDao
 import com.signalgate.pulse.database.entities.PendingCardEntity
 import kotlinx.coroutines.flow.Flow
@@ -34,7 +35,7 @@ class PendingCardRepository(private val pendingCardDao: PendingCardDao) {
     }
 
     suspend fun dismissByPhoneNumber(phoneNumber: String) {
-        val normalized = phoneNumber.replace(Regex("[^0-9+]"), "")
+        val normalized = PhoneCanonicalizer.canonicalE164OrNull(phoneNumber) ?: return
         pendingCardDao.dismissByPhoneNumber(normalized)
         pendingCardDao.deleteAllDismissed()
     }

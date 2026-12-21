@@ -17,9 +17,9 @@ import timber.log.Timber
  * SYNC_STATUS: DEFAULT — Reserved for possible future background-sync
  *   progress/completion notifications. The current CommunitySyncWorker does not post
  *   notifications or use foreground-work execution.
- * SECURITY_ALERT: HIGH — Reserved for possible future alerts about call-screening
- *   role loss or critical permission revocation. No worker or notification-posting
- *   path currently uses this channel.
+ * SECURITY_ALERT: HIGH — Alerts about call-screening role loss or critical
+ *   permission revocation. ScreeningHealthMonitor posts the throttled role-loss
+ *   alert here from app start, dashboard resume, the sync worker, and boot.
  */
 object NotificationChannelManager {
 

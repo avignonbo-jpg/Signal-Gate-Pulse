@@ -10,6 +10,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.signalgate.pulse.logic.ReliableSourceManager
+import com.signalgate.pulse.security.ScreeningHealthMonitor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -32,9 +33,18 @@ class CommunitySyncWorker(
 ) : CoroutineWorker(context, params), KoinComponent {
 
     private val reliableSourceManager: ReliableSourceManager by inject()
+    private val screeningHealthMonitor: ScreeningHealthMonitor by inject()
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         Timber.i("CommunitySyncWorker started")
+
+        try {
+            screeningHealthMonitor.verifyAndNotify()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Screening role health check failed before sync")
+        }
 
         try {
             val results = reliableSourceManager.syncAllFederalSources()

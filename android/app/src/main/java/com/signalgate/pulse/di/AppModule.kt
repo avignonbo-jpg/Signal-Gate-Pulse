@@ -15,6 +15,8 @@ import com.signalgate.pulse.database.repositories.SettingRepository
 import com.signalgate.pulse.data.repositories.ContactsRepository
 import com.signalgate.pulse.logic.CallRiskEvaluator
 import com.signalgate.pulse.logic.CallScreeningEngine
+import com.signalgate.pulse.logic.CallVelocityTracker
+import com.signalgate.pulse.security.ScreeningHealthMonitor
 import com.signalgate.pulse.logic.ReliableSourceManager
 import com.signalgate.pulse.logic.SecurityRuleRepository
 import com.signalgate.pulse.logic.SourceSyncUseCase
@@ -126,7 +128,7 @@ val engineModule = module {
     single { BloomFilterEngine() }
     // Bloom fast-pass wiring (this session): a second, separate BloomFilterEngine
     // instance dedicated to block-pattern prefixes (see DataSourceRepository's
-    // matchesAnyPatternPrefix()). Kept separate from the exact-number instance
+    // patternPrefixes()). Kept separate from the exact-number instance
     // above rather than sharing one bit array — mixing two different string
     // domains (full numbers vs. short prefixes) into one filter would inflate
     // the false-positive rate for both without any benefit.
@@ -145,7 +147,8 @@ val engineModule = module {
     // CallRiskEvaluator is a stateless object — registered so CallScreeningEngine
     // receives it via constructor injection for testability.
     single { CallRiskEvaluator }
-    single { CallScreeningEngine(get(), get(), get()) } // 3rd get() = SettingRepository, for HeuristicsMode (onboarding Step 3)
+    single { CallVelocityTracker() }
+    single { CallScreeningEngine(get(), get(), get(), get()) } // SettingRepository + bounded velocity layer
 }
 
 /**
@@ -162,7 +165,7 @@ val engineModule = module {
  */
 val viewModelModule = module {
     viewModel { ContactsViewModel(get(), get(), get()) }
-    viewModel { DashboardViewModel(get(), get(), get(), get()) } // Phase 0.4: real source sync boundary added
+    viewModel { DashboardViewModel(get(), get(), get(), get(), get()) } // includes screening health monitor
 
     // Phase 4.2: backs the real BlockAllowListScreen through the single
     // authoritative rule boundary. get() resolves by the declared type.
@@ -183,6 +186,7 @@ val viewModelModule = module {
 val notificationModule = module {
     single { PulseHapticsController(androidContext()) }
     single { PulseTriggerLimiter() }
+    single { ScreeningHealthMonitor(androidContext(), get()) }
 }
 
 /**
@@ -261,6 +265,19 @@ fun rehydrateBloomFiltersInBackground(scope: CoroutineScope) {
     scope.launch {
         if (!StartupCoordinator.awaitDatabaseReady()) return@launch
         koin.get<DataSourceRepository>().rehydrateBloomFilters()
+    }
+}
+
+/**
+ * Checks the call-screening role after database readiness and posts the
+ * throttled SECURITY_ALERT notification when the role has been lost.
+ */
+fun verifyScreeningHealthInBackground(scope: CoroutineScope) {
+    val koin = org.koin.core.context.GlobalContext.get()
+    scope.launch(Dispatchers.IO) {
+        if (!StartupCoordinator.awaitDatabaseReady()) return@launch
+        runCatching { koin.get<ScreeningHealthMonitor>().verifyAndNotify() }
+            .onFailure { Timber.w(it, "Screening role health check failed") }
     }
 }
 

@@ -13,7 +13,9 @@ import com.signalgate.pulse.database.repositories.SyncHistoryRepository
 import com.signalgate.pulse.data.security.BloomFilterEngine
 import com.signalgate.pulse.logic.CallRiskEvaluator
 import com.signalgate.pulse.logic.CallScreeningEngine
+import com.signalgate.pulse.logic.CallVelocityTracker
 import com.signalgate.pulse.logic.ReliableSourceManager
+import com.signalgate.pulse.security.ScreeningHealthMonitor
 import com.signalgate.pulse.ui.notifications.PulseHapticsController
 import com.signalgate.pulse.ui.notifications.PulseTriggerLimiter
 import kotlinx.coroutines.runBlocking
@@ -140,6 +142,7 @@ class KoinModuleTest : KoinTest {
     fun enginesResolve() {
         getKoin().get<CallRiskEvaluator>()
         getKoin().get<CallScreeningEngine>()
+        getKoin().get<CallVelocityTracker>()
         getKoin().get<ReliableSourceManager>()
         getKoin().get<BloomFilterEngine>()
     }
@@ -148,5 +151,6 @@ class KoinModuleTest : KoinTest {
     fun notificationConsequencesResolve() {
         getKoin().get<PulseHapticsController>()
         getKoin().get<PulseTriggerLimiter>()
+        getKoin().get<ScreeningHealthMonitor>()
     }
 }

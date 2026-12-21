@@ -10,6 +10,7 @@ import com.signalgate.pulse.database.repositories.DataSourceRepository
 import com.signalgate.pulse.database.repositories.SettingKeys
 import com.signalgate.pulse.database.repositories.SettingRepository
 import com.signalgate.pulse.logic.SourceSyncUseCase
+import com.signalgate.pulse.security.ScreeningHealthMonitor
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -33,7 +34,8 @@ class DashboardViewModel(
     private val dataSourceRepository: DataSourceRepository,
     private val callLogRepository: CallLogRepository,
     private val settingRepository: SettingRepository,
-    private val sourceSyncUseCase: SourceSyncUseCase
+    private val sourceSyncUseCase: SourceSyncUseCase,
+    private val screeningHealthMonitor: ScreeningHealthMonitor
 ) : ViewModel() {
 
     companion object {
@@ -172,6 +174,10 @@ class DashboardViewModel(
     fun checkShieldStatus(context: Context) {
         val roleManager = context.getSystemService(Context.ROLE_SERVICE) as RoleManager
         _shieldActive.value = roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
+        viewModelScope.launch {
+            runCatching { screeningHealthMonitor.verifyAndNotify() }
+                .onFailure { Timber.tag(TAG).w(it, "Screening role health check failed") }
+        }
     }
 
     fun toggleSourceEnabled(sourceId: Int, isEnabled: Boolean) {

@@ -2,7 +2,8 @@
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.signalgate.pulse.data.security.SanitizationEngine
+import com.signalgate.pulse.data.security.PhoneCanonicalizer
+import com.signalgate.pulse.data.security.RulePatternValidator
 import com.signalgate.pulse.database.entities.UnifiedEntryEntity
 import com.signalgate.pulse.logic.SecurityRuleRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,13 +47,28 @@ class BlockedNumbersViewModel(private val repository: SecurityRuleRepository) : 
     private val _isAddSheetVisible = MutableStateFlow(false)
     val isAddSheetVisible: StateFlow<Boolean> = _isAddSheetVisible.asStateFlow()
 
+    private val _isPatternSheetVisible = MutableStateFlow(false)
+    val isPatternSheetVisible: StateFlow<Boolean> = _isPatternSheetVisible.asStateFlow()
+
     fun showAddSheet() {
         _formError.value = null
+        _isPatternSheetVisible.value = false
         _isAddSheetVisible.value = true
     }
 
     fun hideAddSheet() {
         _isAddSheetVisible.value = false
+        _formError.value = null
+    }
+
+    fun showPatternSheet() {
+        _formError.value = null
+        _isAddSheetVisible.value = false
+        _isPatternSheetVisible.value = true
+    }
+
+    fun hidePatternSheet() {
+        _isPatternSheetVisible.value = false
         _formError.value = null
     }
 
@@ -112,10 +128,9 @@ class BlockedNumbersViewModel(private val repository: SecurityRuleRepository) : 
      * write, is the single source of truth.
      */
     fun addRule(rawNumber: String, action: String, reason: String) {
-        val cleanNumber = SanitizationEngine.sanitizePhoneNumber(rawNumber)
-        val digitCount = cleanNumber.count { it.isDigit() }
+        val cleanNumber = PhoneCanonicalizer.canonicalE164OrNull(rawNumber)
 
-        if (digitCount < 7) {
+        if (cleanNumber == null) {
             _formError.value = "Enter a valid phone number."
             return
         }
@@ -139,8 +154,33 @@ class BlockedNumbersViewModel(private val repository: SecurityRuleRepository) : 
                 _isAddSheetVisible.value = false
                 loadRules()
             } catch (e: Exception) {
-                Timber.tag(TAG).e(e, "Failed to add $action rule for $cleanNumber")
+                Timber.tag(TAG).e(e, "Failed to add $action rule")
                 _formError.value = "Could not save that rule — please try again."
+            }
+        }
+    }
+
+    /**
+     * Validates and adds a manual block prefix. The prefix must be a canonical
+     * E.164 prefix (leading '+' plus 4 to 15 digits, no wildcards or spaces).
+     */
+    fun addPatternRule(rawPrefix: String, reason: String) {
+        val canonicalPrefix = RulePatternValidator.canonicalPrefixOrNull(rawPrefix.trim())
+        if (canonicalPrefix == null) {
+            _formError.value = "Enter a valid prefix: + and 4 to 15 digits."
+            return
+        }
+        val reasonOrDefault = reason.ifBlank { "Manual Block Pattern" }
+
+        viewModelScope.launch {
+            try {
+                repository.addManualBlockPattern(canonicalPrefix, reasonOrDefault)
+                _formError.value = null
+                _isPatternSheetVisible.value = false
+                loadRules()
+            } catch (e: Exception) {
+                Timber.tag(TAG).e(e, "Failed to add block pattern")
+                _formError.value = "Could not save that prefix — please try again."
             }
         }
     }
@@ -151,7 +191,7 @@ class BlockedNumbersViewModel(private val repository: SecurityRuleRepository) : 
                 repository.removeRule(entry.phoneNumber)
                 loadRules()
             } catch (e: Exception) {
-                Timber.tag(TAG).e(e, "Failed to delete rule for ${entry.phoneNumber}")
+                Timber.tag(TAG).e(e, "Failed to delete rule")
             }
         }
     }

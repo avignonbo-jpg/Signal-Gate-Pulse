@@ -3,6 +3,8 @@ package com.signalgate.pulse.logic
 import timber.log.Timber
 import com.signalgate.pulse.CallInfo
 import com.signalgate.pulse.CallTier
+import com.signalgate.pulse.data.security.CanonicalNumber
+import com.signalgate.pulse.data.security.PhoneCanonicalizer
 import com.signalgate.pulse.data.security.SanitizationEngine
 import com.signalgate.pulse.database.repositories.DataSourceRepository
 import com.signalgate.pulse.database.repositories.HeuristicsMode
@@ -45,7 +47,10 @@ import com.signalgate.pulse.database.repositories.SettingRepository
 class CallScreeningEngine(
     private val repository: DataSourceRepository,
     private val riskEvaluator: CallRiskEvaluator = CallRiskEvaluator,
-    private val settingRepository: SettingRepository? = null
+    private val settingRepository: SettingRepository? = null,
+    private val velocityTracker: CallVelocityTracker = CallVelocityTracker(),
+    private val stirLevelProvider: (android.telecom.Call.Details?) -> String =
+        { CallRiskEvaluator.getStirAttestation(it) }
 ) {
 
     companion object {
@@ -72,25 +77,69 @@ class CallScreeningEngine(
      */
     suspend fun screenCall(phoneNumber: String, callDetails: android.telecom.Call.Details?): CallInfo {
         val sanitizedOriginal = SanitizationEngine.sanitizePhoneNumber(phoneNumber)
-        val normalized = normalizePhoneNumber(sanitizedOriginal)
-        Timber.tag(TAG).d("Screening call from: $sanitizedOriginal (normalized: $normalized)")
+        val canonical = PhoneCanonicalizer.canonicalize(sanitizedOriginal)
+        val normalizedForFailure = (canonical as? CanonicalNumber.Valid)?.e164 ?: sanitizedOriginal
 
-        return try {
-            val decision = repository.getCallDecision(normalized)
-            when (decision.action) {
-                "ALLOW" -> buildAllowInfo(sanitizedOriginal, normalized, decision)
-                "BLOCK" -> buildBlockInfo(sanitizedOriginal, normalized, decision)
-                else    -> buildGrayZoneInfo(sanitizedOriginal, normalized, callDetails)
+        return when (canonical) {
+            is CanonicalNumber.Emergency -> {
+                Timber.tag(TAG).d("Emergency number detected — allowing")
+                buildEmergencyInfo(sanitizedOriginal, canonical.code)
             }
-        } catch (e: Exception) {
-            // INV-003 / Phase 0.6: an engine failure is not evidence that the
-            // number is clean. Preserve the failure as a typed domain result so
-            // SignalGateCallScreeningService can apply its separately documented
-            // Android CallResponse policy and write an auditable failure record.
-            Timber.tag(TAG).e(e, "Engine failure; returning explicit SECURITY_FAILURE")
-            buildSecurityFailureInfo(sanitizedOriginal, normalized)
+            is CanonicalNumber.Invalid -> {
+                Timber.tag(TAG).d("Non-dialable caller id rejected — default ALLOW")
+                buildInvalidNumberInfo(sanitizedOriginal)
+            }
+            is CanonicalNumber.Valid -> {
+                Timber.tag(TAG).d("Screening call: canonical digits=${canonical.e164.length - 1}")
+                try {
+                    val decision = repository.getCallDecision(canonical.e164)
+                    when {
+                        decision.action == "ALLOW" && decision.source == "default" ->
+                            buildGrayZoneInfo(sanitizedOriginal, canonical.e164, callDetails)
+                        decision.action == "ALLOW" ->
+                            buildAllowInfo(sanitizedOriginal, canonical.e164, decision)
+                        decision.action == "BLOCK" ->
+                            buildBlockInfo(sanitizedOriginal, canonical.e164, decision)
+                        else ->
+                            buildGrayZoneInfo(sanitizedOriginal, canonical.e164, callDetails)
+                    }
+                } catch (e: Exception) {
+                    // INV-003 / Phase 0.6: an engine failure is not evidence that the
+                    // number is clean. Preserve the failure as a typed domain result so
+                    // SignalGateCallScreeningService can apply its separately documented
+                    // Android CallResponse policy and write an auditable failure record.
+                    Timber.tag(TAG).e(e, "Engine failure; returning explicit SECURITY_FAILURE")
+                    buildSecurityFailureInfo(sanitizedOriginal, normalizedForFailure)
+                }
+            }
         }
     }
+
+    private fun buildEmergencyInfo(original: String, emergencyCode: String): CallInfo =
+        CallInfo(
+            originalPhoneNumber   = original,
+            normalizedPhoneNumber = emergencyCode,
+            spamStatus            = "SAFE",
+            spamCategory          = null,
+            confidence            = 100,
+            riskLevel             = "LOW",
+            matchedSources        = listOf("Emergency number"),
+            callDecision          = ScreeningAction.ALLOW,
+            tier                  = CallTier.ALLOWLISTED
+        )
+
+    private fun buildInvalidNumberInfo(original: String): CallInfo =
+        CallInfo(
+            originalPhoneNumber   = original,
+            normalizedPhoneNumber = original,
+            spamStatus            = "UNKNOWN",
+            spamCategory          = null,
+            confidence            = null,
+            riskLevel             = null,
+            matchedSources        = emptyList(),
+            callDecision          = ScreeningAction.ALLOW,
+            tier                  = CallTier.CLEAN_UNKNOWN
+        )
 
     // ── Tier builders ──────────────────────────────────────────────────────────
 
@@ -125,8 +174,8 @@ class CallScreeningEngine(
         val isHighConfidence = decision.confidence >= HIGH_CONFIDENCE_THRESHOLD
 
         val tier = when {
-            decision.source == "aggregated"   -> CallTier.FEDERAL_BLOCK
             decision.source == "manual_block" -> CallTier.FEDERAL_BLOCK
+            decision.source == "aggregated" && isHighConfidence -> CallTier.FEDERAL_BLOCK
             isHighConfidence                  -> CallTier.HEURISTIC_BLOCK
             else                              -> CallTier.HEURISTIC_FLAG
         }
@@ -194,13 +243,46 @@ class CallScreeningEngine(
 
         val threshold = mode.riskThreshold
         if (threshold == null) {
-            // OFF — don't even run the evaluator.
+            // OFF — don't even run the evaluator or the velocity layer.
             Timber.tag(TAG).d("Heuristics OFF — skipping gray-zone evaluation")
             return buildDefaultInfo(original, normalized)
         }
 
-        val evaluation = riskEvaluator.evaluate(sourcesMatched = 0, callDetails = callDetails)
-        Timber.tag(TAG).d("Gray-zone: risk=${evaluation.score} stir=${evaluation.stirLevel} mode=$mode threshold=$threshold")
+        // Read STIR before velocity. A network-verified caller ID (PASSED) is a
+        // legitimate callback signal: repeated calls or several extensions on
+        // one business prefix must not create a review card.
+        val stirLevel = stirLevelProvider(callDetails).uppercase()
+        val evaluation = riskEvaluator.evaluateWithAttestation(
+            sourcesMatched = 0,
+            stirLevel = stirLevel
+        )
+        Timber.tag(TAG).d("Gray-zone: risk=${evaluation.score} stir=$stirLevel mode=$mode threshold=$threshold")
+
+        if (stirLevel != "PASSED") {
+            val velocity = velocityTracker.record(normalized)
+            if (velocity.triggered) {
+                // Velocity must honor the user's protection level just like the
+                // risk score does. STIR FAILED lifts the confidence above the
+                // CONSERVATIVE threshold; a bare velocity hit does not.
+                val confidence = maxOf(velocity.confidence, evaluation.score)
+                if (confidence >= threshold) {
+                    Timber.tag(TAG).d(
+                        "SCREEN — Tier 4 HEURISTIC_FLAG (velocity=${velocity.reason} confidence=$confidence)"
+                    )
+                    return CallInfo(
+                        originalPhoneNumber   = original,
+                        normalizedPhoneNumber = normalized,
+                        spamStatus            = "CAUTION",
+                        spamCategory          = null,
+                        confidence            = confidence,
+                        riskLevel             = if (confidence >= 70) "HIGH" else "MEDIUM",
+                        matchedSources        = listOf(velocity.reason ?: "Velocity"),
+                        callDecision          = ScreeningAction.SCREEN,
+                        tier                  = CallTier.HEURISTIC_FLAG
+                    )
+                }
+            }
+        }
 
         return if (evaluation.score >= threshold) {
             Timber.tag(TAG).d("SCREEN — Tier 4 HEURISTIC_FLAG (gray-zone risk=${evaluation.score})")
@@ -249,12 +331,4 @@ class CallScreeningEngine(
         )
     }
 
-    /**
-     * Note: [phoneNumber] arrives here already passed through
-     * SanitizationEngine.sanitizePhoneNumber() by screenCall(). This regex further
-     * strips wildcard/extension characters (*, #, x) that sanitizePhoneNumber
-     * intentionally preserves, since exact-match DB lookups need digits/+ only.
-     */
-    private fun normalizePhoneNumber(phoneNumber: String): String =
-        SanitizationEngine.sanitizePhoneNumber(phoneNumber).replace(Regex("[^0-9+]"), "")
 }

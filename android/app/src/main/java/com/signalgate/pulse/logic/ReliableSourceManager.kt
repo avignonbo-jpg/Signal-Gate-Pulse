@@ -2,6 +2,7 @@ package com.signalgate.pulse.logic
 
 import com.signalgate.pulse.data.security.SecureCsvParser
 import com.signalgate.pulse.data.security.ArtifactAuthenticityVerifier
+import com.signalgate.pulse.data.security.SizeCappedInputStream
 import com.signalgate.pulse.data.security.SnapshotSanityValidator
 import com.signalgate.pulse.data.security.SourceRecordValidator
 import com.signalgate.pulse.database.entities.SourceEntity
@@ -19,11 +20,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.json.JSONObject
 import timber.log.Timber
+import java.io.IOException
 import java.security.MessageDigest
+import java.time.Instant
 import java.util.concurrent.TimeUnit
 
 /**
@@ -85,20 +90,47 @@ class ReliableSourceManager(
     private val syncHistoryRepository: SyncHistoryRepository,
     private val secureCsvParser: SecureCsvParser,
     private val snapshotSanityValidator: SnapshotSanityValidator,
-    private val httpClient: OkHttpClient = newHttpClient()
+    private val httpClient: OkHttpClient = newHttpClient(),
+    private val verifySignedManifest: (
+        ByteArray,
+        ArtifactAuthenticityVerifier.Manifest,
+        Instant?
+    ) -> ArtifactAuthenticityVerifier.Result = { payloadBytes, manifest, minimumSignedAt ->
+        ArtifactAuthenticityVerifier.verify(
+            payloadBytes = payloadBytes,
+            manifest = manifest,
+            minimumSignedAt = minimumSignedAt
+        )
+    }
 ) {
 
     companion object {
         private const val TAG = "ReliableSourceManager"
         private const val CONNECT_TIMEOUT_SEC = 10L
         private const val READ_TIMEOUT_SEC = 60L
+        private const val CALL_TIMEOUT_SEC = 90L
         private const val MAX_ENTRIES_PER_SOURCE = 50_000
         private const val MIN_NUMBER_LENGTH = 10
         private const val MAX_NUMBER_LENGTH = 15
+        private const val MAX_SNAPSHOT_BYTES = 25L * 1024L * 1024L
+        private const val SIGNED_FEED_CONFIDENCE = 85
+        private const val UNSIGNED_FEED_CONFIDENCE = 50
+        internal val ALLOWED_SOURCE_HOSTS = setOf(
+            "raw.githubusercontent.com",
+            "opendata.fcc.gov",
+            "www.ftc.gov"
+        )
+
+        internal fun ruleConfidenceFor(signedFeed: Boolean): Int =
+            if (signedFeed) SIGNED_FEED_CONFIDENCE else UNSIGNED_FEED_CONFIDENCE
 
         private fun newHttpClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(CONNECT_TIMEOUT_SEC, TimeUnit.SECONDS)
             .readTimeout(READ_TIMEOUT_SEC, TimeUnit.SECONDS)
+            .callTimeout(CALL_TIMEOUT_SEC, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .addInterceptor(AllowlistedRedirectInterceptor(ALLOWED_SOURCE_HOSTS))
             .build()
 
         private const val FTC_API_BASE  =
@@ -186,7 +218,9 @@ class ReliableSourceManager(
         val fetchedAt: Long,
         val expectedContentTypes: Set<String>,
         val snapshotVersion: String?,
-        val snapshotHash: String?
+        val snapshotHash: String?,
+        val signedAt: String? = null,
+        val isSigned: Boolean = false
     )
 
     // AppModule binds this manager as a singleton, shared by startup and the worker.
@@ -265,8 +299,9 @@ class ReliableSourceManager(
             sourceIdForFailure = sourceId
             hadAcceptedSnapshot = dataSourceRepository.getSourceById(sourceId)?.lastAcceptedSnapshot != null
             val attemptTimestamp = securityRuleRepository.beginSourceSync(sourceId)
+            val lastSignedAt = securityRuleRepository.getLastAcceptedSignedAt(sourceId)
             val fetchStartMs = System.currentTimeMillis()
-            val snapshot = fetchWithFallback(source)
+            val snapshot = fetchWithFallback(source, lastSignedAt)
             val fetchDurationMs = System.currentTimeMillis() - fetchStartMs
             Timber.tag(TAG).i(
                 "Fetched ${source.name}: numbers=${snapshot.numbers.size}, duration_ms=$fetchDurationMs"
@@ -292,13 +327,14 @@ class ReliableSourceManager(
                     throw IllegalArgumentException("Snapshot rejected: ${sanity.reason}")
             }
 
+            val ruleConfidence = ruleConfidenceFor(snapshot.isSigned)
             val entries = snapshot.numbers.map { number ->
                 UnifiedEntryEntity(
                     phoneNumber = number,
                     action      = "BLOCK",
                     sourceId    = sourceId,
                     category    = source.sourceType,
-                    confidence  = if (source.strategy == FetchStrategy.FTC_REST_API) 85 else 70,
+                    confidence  = ruleConfidence,
                     metadata    = source.name
                 )
             }
@@ -316,6 +352,13 @@ class ReliableSourceManager(
             val inserted = when (activation) {
                 SnapshotActivationResult.Accepted -> entries.size
                 is SnapshotActivationResult.Failed -> throw activation.cause
+            }
+            snapshot.signedAt?.let { signedAt ->
+                try {
+                    securityRuleRepository.recordAcceptedSignedAt(sourceId, signedAt)
+                } catch (e: Exception) {
+                    Timber.tag(TAG).w(e, "Could not persist signedAt replay floor for source $sourceId")
+                }
             }
             Timber.tag(TAG).i(
                 "Accepted snapshot for ${source.name}: entries=$inserted"
@@ -362,14 +405,17 @@ class ReliableSourceManager(
         }
     }
 
-    private fun fetchWithFallback(source: FederalSource): FetchedSnapshot {
+    private fun fetchWithFallback(
+        source: FederalSource,
+        lastSignedAt: String? = null
+    ): FetchedSnapshot {
         val urls = listOf(source.primaryUrl) + source.fallbackUrls
         var lastError: Exception? = null
         for (url in urls) {
             try {
                 val snapshot = when (source.strategy) {
                     FetchStrategy.FTC_REST_API -> {
-                        if (url == FTC_API_BASE) fetchFtcApiSnapshot()
+                        if (url == FTC_API_BASE) fetchFtcApiSnapshot(lastSignedAt)
                         else fetchCsvSnapshot(url, source.name)
                     }
                     FetchStrategy.CSV -> fetchCsvSnapshot(url, source.name)
@@ -391,19 +437,25 @@ class ReliableSourceManager(
      * Fetches the bounded FTC mirror candidate and records all sanity metadata
      * before the application boundary decides whether it may be activated.
      */
-    private fun fetchFtcApiSnapshot(): FetchedSnapshot {
+    private fun fetchFtcApiSnapshot(lastSignedAt: String? = null): FetchedSnapshot {
         val body = fetchRawBody(FTC_API_BASE, "FTC DNC mirror")
         val manifestBody = fetchRawBody(FTC_API_MANIFEST, "FTC DNC mirror manifest")
-        when (val parsed = ArtifactAuthenticityVerifier.parseManifest(manifestBody.text)) {
+        val manifest = when (val parsed = ArtifactAuthenticityVerifier.parseManifest(manifestBody.text)) {
             is ArtifactAuthenticityVerifier.ResultOrManifest.Failure ->
                 throw IllegalArgumentException("Snapshot authenticity rejected: ${parsed.reason}")
-            is ArtifactAuthenticityVerifier.ResultOrManifest.ManifestValue -> {
-                when (val authenticity = ArtifactAuthenticityVerifier.verify(body.bytes, parsed.manifest)) {
-                    ArtifactAuthenticityVerifier.Result.Verified -> Unit
-                    is ArtifactAuthenticityVerifier.Result.Failed ->
-                        throw IllegalArgumentException("Snapshot authenticity rejected: ${authenticity.reason}")
-                }
+            is ArtifactAuthenticityVerifier.ResultOrManifest.ManifestValue -> parsed.manifest
+        }
+        val minimumSignedAt = lastSignedAt?.let { stored ->
+            try {
+                Instant.parse(stored)
+            } catch (_: Exception) {
+                throw IllegalArgumentException("Stored signedAt replay floor is invalid")
             }
+        }
+        when (val authenticity = verifySignedManifest(body.bytes, manifest, minimumSignedAt)) {
+            ArtifactAuthenticityVerifier.Result.Verified -> Unit
+            is ArtifactAuthenticityVerifier.Result.Failed ->
+                throw IllegalArgumentException("Snapshot authenticity rejected: ${authenticity.reason}")
         }
         val json = JSONObject(body.text)
         val dataArray = json.optJSONArray("phone_numbers")
@@ -421,9 +473,11 @@ class ReliableSourceManager(
                 canonicalNumber.length !in MIN_NUMBER_LENGTH..MAX_NUMBER_LENGTH
             ) {
                 malformed++
+            } else if (numbers.size >= MAX_ENTRIES_PER_SOURCE) {
+                continue
             } else if (!seen.add(canonicalNumber)) {
                 duplicates++
-            } else if (numbers.size < MAX_ENTRIES_PER_SOURCE) {
+            } else {
                 numbers.add(canonicalNumber)
             }
         }
@@ -439,7 +493,9 @@ class ReliableSourceManager(
             fetchedAt = body.fetchedAt,
             expectedContentTypes = setOf("application/json", "text/plain"),
             snapshotVersion = if (json.has("generated_at")) json.getString("generated_at") else null,
-            snapshotHash = sha256Hex(body.bytes)
+            snapshotHash = sha256Hex(body.bytes),
+            signedAt = manifest.signedAt,
+            isSigned = true
         )
     }
 
@@ -468,7 +524,7 @@ class ReliableSourceManager(
                 throw IllegalArgumentException("Unsupported source encoding")
             }
             val bodyStream = response.body?.byteStream() ?: throw Exception("Empty body from $label")
-            val stream = CountingInputStream(bodyStream)
+            val stream = SizeCappedInputStream(bodyStream, MAX_SNAPSHOT_BYTES)
             secureCsvParser.streamColumnByHeader(stream, "Caller ID Number") { rawNumber ->
                 val normalizedRaw = rawNumber.trim()
                 recordCount++
@@ -478,9 +534,11 @@ class ReliableSourceManager(
                     canonicalNumber.length !in MIN_NUMBER_LENGTH..MAX_NUMBER_LENGTH
                 ) {
                     malformed++
+                } else if (numbers.size >= MAX_ENTRIES_PER_SOURCE) {
+                    return@streamColumnByHeader
                 } else if (!seen.add(canonicalNumber)) {
                     duplicates++
-                } else if (numbers.size < MAX_ENTRIES_PER_SOURCE) {
+                } else {
                     numbers.add(canonicalNumber)
                 }
             }
@@ -496,27 +554,9 @@ class ReliableSourceManager(
                 fetchedAt = fetchedAt,
                 expectedContentTypes = setOf("text/csv", "application/csv"),
                 snapshotVersion = fetchedAt.toString(),
-                snapshotHash = sha256Hex(numbers.joinToString("\n").toByteArray())
+                snapshotHash = sha256Hex(numbers.joinToString("\n").toByteArray()),
+                isSigned = false
             )
-        }
-    }
-
-    private class CountingInputStream(
-        input: java.io.InputStream
-    ) : java.io.FilterInputStream(input) {
-        var count: Long = 0
-            private set
-
-        override fun read(): Int {
-            val value = super.read()
-            if (value >= 0) count++
-            return value
-        }
-
-        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-            val read = super.read(buffer, offset, length)
-            if (read > 0) count += read
-            return read
         }
     }
 

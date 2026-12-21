@@ -46,6 +46,9 @@ object SettingKeys {
      * CallRiskEvaluator check runs at all, and if so, at what score threshold.
      */
     const val HEURISTICS_MODE = "heuristics_mode"
+
+    /** Epoch milliseconds of the last role-loss SECURITY_ALERT notification. */
+    const val SECURITY_ALERT_LAST_POSTED = "security_alert_last_posted"
 }
 
 /**

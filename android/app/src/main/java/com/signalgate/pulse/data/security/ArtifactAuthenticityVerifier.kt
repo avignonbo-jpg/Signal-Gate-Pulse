@@ -62,26 +62,30 @@ object ArtifactAuthenticityVerifier {
     fun verify(
         payloadBytes: ByteArray,
         manifest: Manifest,
-        now: Instant = Instant.now()
+        now: Instant = Instant.now(),
+        minimumSignedAt: Instant? = null
     ): Result = verifyInternal(
         payloadBytes = payloadBytes,
         manifest = manifest,
         now = now,
-        publicKeyDerBase64 = SourceAuthenticityTrustAnchor.FTC_DNC_PUBLIC_KEY_DER_BASE64
+        publicKeyDerBase64 = SourceAuthenticityTrustAnchor.FTC_DNC_PUBLIC_KEY_DER_BASE64,
+        minimumSignedAt = minimumSignedAt
     )
 
     internal fun verifyForTest(
         payloadBytes: ByteArray,
         manifest: Manifest,
         publicKeyDerBase64: String,
-        now: Instant = Instant.now()
-    ): Result = verifyInternal(payloadBytes, manifest, now, publicKeyDerBase64)
+        now: Instant = Instant.now(),
+        minimumSignedAt: Instant? = null
+    ): Result = verifyInternal(payloadBytes, manifest, now, publicKeyDerBase64, minimumSignedAt)
 
     private fun verifyInternal(
         payloadBytes: ByteArray,
         manifest: Manifest,
         now: Instant,
-        publicKeyDerBase64: String
+        publicKeyDerBase64: String,
+        minimumSignedAt: Instant? = null
     ): Result {
         if (manifest.algorithm != ALGORITHM) {
             return Result.Failed("Unsupported signature algorithm: ${manifest.algorithm}")
@@ -100,6 +104,9 @@ object ArtifactAuthenticityVerifier {
         }
         if (signedAt.isBefore(now.minus(MAX_MANIFEST_AGE_DAYS, ChronoUnit.DAYS))) {
             return Result.Failed("Manifest is stale")
+        }
+        if (minimumSignedAt != null && !signedAt.isAfter(minimumSignedAt)) {
+            return Result.Failed("Manifest replay detected")
         }
 
         val actualHash = MessageDigest.getInstance("SHA-256")
