@@ -39,6 +39,8 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-20 - (owner); made dashboard image transparent and increased modifier height to 78dp. replaced modifier = Modifier.size(104.dp)
+
 2026-12-20 — Dashboard design-assets folder and glow code review
 Who: Freebuff coding agent (Buffy); at the owner request
 What: Added `design-assets/` with `shield-sg-dashboard.png` (a copy of the current dashboard shield drawable) and `README.md` with swap steps. Reviewed the dashboard glow code: removed the unused `Color` import from `ConsumerDashboardScreen.kt`; kept both blurred glow passes because the outer pass gives the soft halo and the inner pass gives the brighter bloom near the bars.
