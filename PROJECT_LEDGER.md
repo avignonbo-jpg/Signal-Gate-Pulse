@@ -39,7 +39,7 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
-2026-12-20 - (owner); made dashboard image transparent and increased modifier height to 78dp. replaced modifier = Modifier.size(104.dp)
+2026-12-20 — (owner); made dashboard image transparent and increased modifier height to 78dp. replaced modifier = Modifier.size(104.dp)
 
 2026-12-20 — Dashboard design-assets folder and glow code review
 Who: Freebuff coding agent (Buffy); at the owner request
