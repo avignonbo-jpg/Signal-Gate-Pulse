@@ -28,7 +28,6 @@ data class PermissionItem(
     val permission: String,
     val title: String,
     val description: String,
-    val rationale: String,
     val isRequired: Boolean,
     val isGranted: Boolean = false
 )
@@ -39,64 +38,43 @@ class OnboardingViewModel(
 
     companion object {
         private const val TAG = "OnboardingViewModel"
+
+        const val STEP_EULA = "eula"
+        const val STEP_WELCOME = "welcome"
+        const val STEP_PERMISSIONS = "permissions"
+        const val STEP_CONTACTS = "contacts"
+        const val STEP_SOURCES = "sources"
+        const val STEP_RISK = "risk"
+
+        private val RESUMABLE_STEPS = setOf(
+            STEP_WELCOME, STEP_PERMISSIONS, STEP_CONTACTS, STEP_SOURCES, STEP_RISK
+        )
     }
 
-    val permissions = mutableListOf(
-        PermissionItem(
-            permission = Manifest.permission.READ_PHONE_STATE,
-            title = "Phone Connection",
-            description = "Detect incoming calls for screening.",
-            rationale = "SignalGate needs to know when your phone is receiving a call so it can analyze the signal before it reaches you.",
-            isRequired = true
-        ),
-        PermissionItem(
-            permission = Manifest.permission.READ_PHONE_NUMBERS,
-            title = "Identity Verification",
-            description = "Verify your own number for routing.",
-            rationale = "We need to verify your identity to ensure the call screening service is correctly configured for your specific line.",
-            isRequired = true
-        ),
-        PermissionItem(
-            permission = Manifest.permission.ANSWER_PHONE_CALLS,
-            title = "Call Control",
-            description = "Allow the app to manage calls.",
-            rationale = "This allows SignalGate to automatically handle calls based on your security settings, saving you from manual effort.",
-            isRequired = true
-        ),
-        PermissionItem(
-            permission = Manifest.permission.READ_CALL_LOG,
-            title = "Call History",
-            description = "Show history of screened calls.",
-            rationale = "Accessing your call log allows you to see exactly which calls were blocked or allowed in your dashboard history.",
-            isRequired = false
-        ),
-        PermissionItem(
-            permission = Manifest.permission.WRITE_CALL_LOG,
-            title = "Log Management",
-            description = "Clean up spam from your history.",
-            rationale = "This allows SignalGate to mark or remove identified spam calls from your history, keeping your log clean.",
-            isRequired = false
-        ),
-        PermissionItem(
-            permission = Manifest.permission.READ_CONTACTS,
-            title = "Contacts Access",
-            description = "Automatically allow known contacts.",
-            rationale = "By reading your contacts, SignalGate can instantly recognize your friends and family, ensuring they never get blocked.",
-            isRequired = false
-        )
-    ).apply {
+    // Only permissions the app actually uses. READ_PHONE_STATE, READ_PHONE_NUMBERS,
+    // ANSWER_PHONE_CALLS, READ_CALL_LOG, and WRITE_CALL_LOG have no functional
+    // callers in the app (see Architecture-Contract DEV-14), so the wizard does
+    // not ask for them. Call screening uses the system role, not those grants.
+    val permissions = buildList {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             add(
                 PermissionItem(
                     permission = Manifest.permission.POST_NOTIFICATIONS,
-                    title = "Security Alerts",
-                    description = "Get notified about blocked threats.",
-                    rationale = "Enable notifications so we can alert you in real-time when a suspicious call is intercepted.",
+                    title = "Alerts",
+                    description = "Get a notice when Pulse blocks a call or needs your review.",
                     isRequired = true
                 )
             )
         }
-    }.toList()
+        add(
+            PermissionItem(
+                permission = Manifest.permission.READ_CONTACTS,
+                title = "Contacts",
+                description = "Show your contacts so you can pick people to always allow.",
+                isRequired = false
+            )
+        )
+    }
 
     private val _permissionStates = MutableStateFlow(
         permissions.associate { it.permission to false }
@@ -106,6 +84,48 @@ class OnboardingViewModel(
     // ROLE_CALL_SCREENING state — checked on every ON_RESUME, never cached between resumes
     private val _callScreeningRoleHeld = MutableStateFlow(false)
     val callScreeningRoleHeld = _callScreeningRoleHeld.asStateFlow()
+
+    // Permissions the wizard has already requested. Lets the UI tell a first
+    // denial apart from a blocked prompt (denied with "Don't ask again").
+    private val _requestedPermissions = MutableStateFlow<Set<String>>(emptySet())
+    val requestedPermissions = _requestedPermissions.asStateFlow()
+
+    fun markPermissionsRequested(asked: Collection<String>) {
+        _requestedPermissions.value = _requestedPermissions.value + asked
+    }
+
+    // Where the wizard should open: the first unfinished step.
+    private val _resumeDestination = MutableStateFlow<String?>(null)
+    val resumeDestination = _resumeDestination.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            _resumeDestination.value = try {
+                val eulaAccepted =
+                    settingRepository.getSettingValue(SettingKeys.EULA_ACCEPTED) == "true"
+                if (!eulaAccepted) {
+                    STEP_EULA
+                } else {
+                    settingRepository.getSettingValue(SettingKeys.WIZARD_STEP)
+                        ?.takeIf { it in RESUMABLE_STEPS }
+                        ?: STEP_WELCOME
+                }
+            } catch (e: Exception) {
+                Timber.tag(TAG).e(e, "Failed to load wizard resume step")
+                STEP_EULA
+            }
+        }
+    }
+
+    fun recordWizardStep(step: String) {
+        viewModelScope.launch {
+            try {
+                settingRepository.setSetting(SettingKeys.WIZARD_STEP, step)
+            } catch (e: Exception) {
+                Timber.tag(TAG).e(e, "Failed to persist wizard step")
+            }
+        }
+    }
 
     /**
      * Step 3 protection level. Replaces the old dead `riskThreshold: String`

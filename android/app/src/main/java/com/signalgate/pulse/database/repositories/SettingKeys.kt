@@ -31,6 +31,9 @@ object SettingKeys {
     const val EULA_VERSION = "eula_version"
     const val EULA_CURRENT_VERSION = "placeholder-v0"
     const val EULA_ACCEPTED_AT = "eula_accepted_at"
+
+    /** Last unfinished onboarding wizard step, used to resume setup. */
+    const val WIZARD_STEP = "wizard_step"
     const val SHIELD_RED = "shield_red"
     const val SHIELD_GREEN = "shield_green"
     const val SHIELD_BLUE = "shield_blue"

@@ -3,8 +3,13 @@ package com.signalgate.pulse.ui.onboarding
 import android.app.Activity
 import android.app.role.RoleManager
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.core.app.ActivityCompat
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,7 +61,7 @@ import timber.log.Timber
  * Steps:
  * 0a. EULA — binding agreement, must accept to proceed (unnumbered — precedes setup)
  * 0b. Welcome — confirms Pulse flavor, brief SignalGate Trinity mention (unnumbered)
- * 1. Permissions — Request CALL_SCREENING role and required runtime permissions
+ * 1. Permissions — Request the CALL_SCREENING role and required runtime permissions
  * 2. Contacts — Import and select contacts for auto-allow (whitelist)
  * 3. Sources — Select protection level / data sources
  * 4. Complete — Confirm setup and navigate to dashboard
@@ -86,14 +91,55 @@ fun OnboardingWizardScreen(
     // which is the one place that needs to navigate OUT to the outer graph's
     // "consumer_dashboard" destination.
     val wizardNavController = rememberNavController()
+    val context = LocalContext.current
+    val resumeDestination by viewModel.resumeDestination.collectAsState()
+    val destination = resumeDestination
 
-    NavHost(navController = wizardNavController, startDestination = "eula") {
-        composable("eula")        { EulaStep(wizardNavController, viewModel) }
-        composable("welcome")     { WelcomeStep(wizardNavController) }
-        composable("permissions") { PermissionsStep(wizardNavController, viewModel) }
-        composable("contacts")    { ContactsImportStep(wizardNavController) }
-        composable("sources")     { SourcesSelectionStep(wizardNavController, viewModel) }
-        composable("risk")        { RiskThresholdStep(navController, viewModel) }
+    // Wait for the saved step before showing the NavHost, so the wizard opens
+    // on the first unfinished step without flashing the EULA screen.
+    if (destination == null) {
+        Box(modifier = Modifier.fillMaxSize().background(DeepSpaceBackground))
+        return
+    }
+
+    val startDestination = remember(destination) {
+        val pastPermissions = destination == OnboardingViewModel.STEP_CONTACTS ||
+            destination == OnboardingViewModel.STEP_SOURCES ||
+            destination == OnboardingViewModel.STEP_RISK
+        if (!pastPermissions) {
+            destination
+        } else {
+            val runtimeReady = viewModel.permissions
+                .filter { it.isRequired }
+                .all {
+                    ContextCompat.checkSelfPermission(context, it.permission) ==
+                        PackageManager.PERMISSION_GRANTED
+                }
+            val roleManager = context.getSystemService(Context.ROLE_SERVICE) as RoleManager
+            val roleReady = roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
+            if (runtimeReady && roleReady) destination else OnboardingViewModel.STEP_PERMISSIONS
+        }
+    }
+
+    NavHost(navController = wizardNavController, startDestination = startDestination) {
+        composable(OnboardingViewModel.STEP_EULA) {
+            EulaStep(wizardNavController, viewModel)
+        }
+        composable(OnboardingViewModel.STEP_WELCOME) {
+            WelcomeStep(wizardNavController, viewModel)
+        }
+        composable(OnboardingViewModel.STEP_PERMISSIONS) {
+            PermissionsStep(wizardNavController, viewModel)
+        }
+        composable(OnboardingViewModel.STEP_CONTACTS) {
+            ContactsImportStep(wizardNavController, viewModel)
+        }
+        composable(OnboardingViewModel.STEP_SOURCES) {
+            SourcesSelectionStep(wizardNavController, viewModel)
+        }
+        composable(OnboardingViewModel.STEP_RISK) {
+            RiskThresholdStep(navController, viewModel)
+        }
     }
 }
 
@@ -115,7 +161,7 @@ fun EulaStep(navController: NavHostController, viewModel: OnboardingViewModel) {
     val eulaAcceptError by viewModel.eulaAcceptError.collectAsState()
 
     LaunchedEffect(eulaAccepted) {
-        if (eulaAccepted) navController.navigate("welcome")
+        if (eulaAccepted) navController.navigate(OnboardingViewModel.STEP_WELCOME)
     }
 
     Column(
@@ -225,7 +271,7 @@ fun EulaStep(navController: NavHostController, viewModel: OnboardingViewModel) {
  * not a cross-sell. Fuller Trinity detail belongs in Settings → About.
  */
 @Composable
-fun WelcomeStep(navController: NavHostController) {
+fun WelcomeStep(navController: NavHostController, viewModel: OnboardingViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -317,7 +363,10 @@ fun WelcomeStep(navController: NavHostController) {
         }
 
         Button(
-            onClick = { navController.navigate("permissions") },
+            onClick = {
+                viewModel.recordWizardStep(OnboardingViewModel.STEP_PERMISSIONS)
+                navController.navigate(OnboardingViewModel.STEP_PERMISSIONS)
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
@@ -399,9 +448,10 @@ private fun StepIndicator(currentStep: Int, totalSteps: Int) {
  *
  * Behavior:
  * - Checks current permission status on every resume
- * - Prompts user to grant READ_CONTACTS and READ_CALL_LOG if needed
- * - Prompts user to grant ROLE_CALL_SCREENING if needed
- * - Advances to contacts step when all permissions are granted
+ * - One main button requests all missing required items, one step at a time
+ * - Each row keeps its own Allow button as a fallback
+ * - A blocked prompt shows an Open settings action instead of a dead request
+ * - Advances to contacts step when all required items are granted
  *
  * @param navController Navigation controller for step progression
  * @param viewModel OnboardingViewModel for permission state management
@@ -412,28 +462,39 @@ fun PermissionsStep(navController: NavHostController, viewModel: OnboardingViewM
     val lifecycleOwner = LocalLifecycleOwner.current
     val permissionStates by viewModel.permissionStates.collectAsState()
     val roleHeld by viewModel.callScreeningRoleHeld.collectAsState()
+    val requestedPermissions by viewModel.requestedPermissions.collectAsState()
     var showLearnMore by remember { mutableStateOf(false) }
+    val activity = context.findActivity()
 
     val roleLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        // Bug fix: this callback was empty ({}), so after the user granted the
-        // call-screening role and the role-picker activity returned, the button
-        // kept showing its pre-grant label until the app happened to go through
-        // ON_RESUME again (e.g. backgrounding and reopening) — the ON_RESUME
-        // DisposableEffect below was the only thing re-checking role state.
-        // Re-checking right here, the moment the role activity result comes
-        // back, makes the button state update immediately.
+        // Re-check the moment the role picker returns, not only on the next
+        // ON_RESUME, so the row and main button update at once.
         viewModel.checkCallScreeningRole(context)
     }
 
-    // One launcher, but now invoked per-item (single-permission array) rather
-    // than batched — see the per-row Grant buttons below.
+    val launchRole = {
+        val roleManager = context.getSystemService(Context.ROLE_SERVICE) as RoleManager
+        roleLauncher.launch(
+            roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)
+        )
+    }
+
+    // Used for the main button (all missing required permissions in one request)
+    // and for each row (one permission). After the runtime request, go straight
+    // to the role picker if the role is the only thing still missing.
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
         results.forEach { (permission, granted) ->
             viewModel.onPermissionResult(permission, granted)
+        }
+        val allRequiredNow = viewModel.permissions
+            .filter { it.isRequired }
+            .all { viewModel.permissionStates.value[it.permission] == true }
+        if (allRequiredNow && !viewModel.callScreeningRoleHeld.value) {
+            launchRole()
         }
     }
 
@@ -454,6 +515,27 @@ fun PermissionsStep(navController: NavHostController, viewModel: OnboardingViewM
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    fun isGranted(permission: String): Boolean = permissionStates[permission] == true
+
+    // A prompt is blocked when we asked before, it is still not granted, and
+    // Android will no longer show the system dialog ("Don't ask again").
+    fun isBlocked(permission: String): Boolean =
+        permission in requestedPermissions &&
+            !isGranted(permission) &&
+            activity != null &&
+            !ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
+
+    fun ask(asked: List<String>) {
+        if (asked.isEmpty()) return
+        viewModel.markPermissionsRequested(asked)
+        permissionLauncher.launch(asked.toTypedArray())
+    }
+
+    val required = viewModel.permissions.filter { it.isRequired }
+    val optional = viewModel.permissions.filter { !it.isRequired }
+    val missingRequiredRuntime = required.filter { !isGranted(it.permission) }
+    val requestableRequired = missingRequiredRuntime.filter { !isBlocked(it.permission) }
+    val remainingRequired = missingRequiredRuntime.size + if (roleHeld) 0 else 1
     val allReady = viewModel.allRequiredGranted() && roleHeld
 
     Column(
@@ -530,7 +612,7 @@ fun PermissionsStep(navController: NavHostController, viewModel: OnboardingViewM
                 Spacer(modifier = Modifier.height(20.dp))
 
                 Text(
-                    text = "Grant each item below, then tap Continue.",
+                    text = "Allow the required items below. You can also allow them one by one.",
                     color = TextSecondary,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center
@@ -538,53 +620,44 @@ fun PermissionsStep(navController: NavHostController, viewModel: OnboardingViewM
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // One row per required permission, each with its own status +
-                // its own Grant button, instead of a single combined button
-                // that silently cycled through requesting everything across
-                // multiple taps. Row label is the actual Android permission
-                // constant (e.g. "READ_PHONE_NUMBERS"), not the grouped/
-                // friendly PermissionItem.title — title still names what the
-                // permission is used for underneath it, but the bold header
-                // is now the literal permission being requested, so there's
-                // no ambiguity about what you're granting.
-                val required = viewModel.permissions.filter { it.isRequired }
-                val optional = viewModel.permissions.filter { !it.isRequired }
-
+                // Plain names and reasons only: the wizard no longer shows raw
+                // Android permission constants. Only permissions the app uses
+                // are listed (see OnboardingViewModel.permissions).
                 if (required.isNotEmpty()) {
                     SectionLabel("Required")
                     Spacer(modifier = Modifier.height(8.dp))
                     required.forEach { item ->
+                        val blocked = isBlocked(item.permission)
                         PermissionRow(
-                            title = item.permission.substringAfterLast("."),
+                            title = item.title,
                             description = item.description,
-                            granted = permissionStates[item.permission] == true,
-                            onGrant = { permissionLauncher.launch(arrayOf(item.permission)) }
+                            granted = isGranted(item.permission),
+                            blocked = blocked,
+                            grantLabel = if (blocked) "Settings" else "Allow",
+                            onGrant = {
+                                if (blocked) openAppSettings(context)
+                                else ask(listOf(item.permission))
+                            }
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                     }
                 }
 
-                // Call Screening role — a system role, not a runtime permission,
-                // so there's no Manifest.permission constant to show; ROLE_CALL_SCREENING
-                // is the RoleManager identifier actually used below.
+                // Call screening is a system role, not a runtime permission.
                 PermissionRow(
-                    title = "ROLE_CALL_SCREENING",
-                    description = "Set SignalGate Pulse as your call screening app.",
+                    title = "Call screening",
+                    description = "Let Pulse check each call before it reaches you.",
                     granted = roleHeld,
-                    onGrant = {
-                        val roleManager =
-                            context.getSystemService(Context.ROLE_SERVICE) as RoleManager
-                        roleLauncher.launch(
-                            roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)
-                        )
-                    }
+                    grantLabel = "Choose",
+                    onGrant = launchRole
                 )
 
                 if (optional.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(16.dp))
+                    SectionLabel("Optional")
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "These permissions are optional for Pulse to properly run, " +
-                            "but recommended for optimal performance:",
+                        text = "Optional items add features. You can allow them now or later in Settings.",
                         color = TextSecondary,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Start,
@@ -592,11 +665,17 @@ fun PermissionsStep(navController: NavHostController, viewModel: OnboardingViewM
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     optional.forEach { item ->
+                        val blocked = isBlocked(item.permission)
                         PermissionRow(
-                            title = item.permission.substringAfterLast("."),
+                            title = item.title,
                             description = item.description,
-                            granted = permissionStates[item.permission] == true,
-                            onGrant = { permissionLauncher.launch(arrayOf(item.permission)) }
+                            granted = isGranted(item.permission),
+                            blocked = blocked,
+                            grantLabel = if (blocked) "Settings" else "Allow",
+                            onGrant = {
+                                if (blocked) openAppSettings(context)
+                                else ask(listOf(item.permission))
+                            }
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                     }
@@ -606,39 +685,60 @@ fun PermissionsStep(navController: NavHostController, viewModel: OnboardingViewM
             }
         }
 
+        // One main button: allow all missing required items, then continue.
+        // When the only remaining item is blocked, it opens phone settings.
+        val mainActionLabel = when {
+            allReady -> "CONTINUE  ›"
+            requestableRequired.isNotEmpty() || !roleHeld -> "ENABLE REQUIRED ITEMS"
+            else -> "OPEN SETTINGS"
+        }
         Button(
-            onClick = { navController.navigate("contacts") },
-            enabled = allReady,
+            onClick = {
+                when {
+                    allReady -> {
+                        viewModel.recordWizardStep(OnboardingViewModel.STEP_CONTACTS)
+                        navController.navigate(OnboardingViewModel.STEP_CONTACTS)
+                    }
+                    requestableRequired.isNotEmpty() ->
+                        ask(requestableRequired.map { it.permission })
+                    !roleHeld -> launchRole()
+                    else -> openAppSettings(context)
+                }
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
                 .border(
                     width = 1.5.dp,
-                    brush = if (allReady) Brush.horizontalGradient(listOf(NeonCyan, AccentPrimary))
-                        else Brush.horizontalGradient(listOf(BorderGlass, BorderGlass)),
+                    brush = Brush.horizontalGradient(listOf(NeonCyan, AccentPrimary)),
                     shape = RoundedCornerShape(28.dp)
                 ),
             colors = ButtonDefaults.buttonColors(
-                containerColor = if (allReady) NeonCyan.copy(alpha = 0.2f)
-                else SurfaceDark.copy(alpha = 0.6f),
-                contentColor = TextPrimary,
-                disabledContainerColor = SurfaceDark.copy(alpha = 0.4f),
-                disabledContentColor = TextSecondary
+                containerColor = NeonCyan.copy(alpha = 0.2f),
+                contentColor = TextPrimary
             ),
             shape = RoundedCornerShape(28.dp)
         ) {
             Icon(
                 imageVector = if (allReady) Icons.Default.CheckCircle else Icons.Default.Lock,
                 contentDescription = null,
-                tint = if (allReady) NeonCyan else TextSecondary,
+                tint = if (allReady) NeonCyan else TextPrimary,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
-                text = "CONTINUE  ›",
+                text = mainActionLabel,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp
+            )
+        }
+        if (!allReady) {
+            Text(
+                text = "$remainingRequired left to allow.",
+                color = TextSecondary,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp)
             )
         }
 
@@ -721,6 +821,8 @@ private fun PermissionRow(
     title: String,
     description: String,
     granted: Boolean,
+    blocked: Boolean = false,
+    grantLabel: String = "Allow",
     onGrant: () -> Unit
 ) {
     Surface(
@@ -742,6 +844,14 @@ private fun PermissionRow(
                 Text(title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(description, color = TextSecondary, fontSize = 12.sp)
+                if (blocked) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Blocked in phone settings. Open settings to allow it.",
+                        color = Color(0xFFFF6B6B),
+                        fontSize = 11.sp
+                    )
+                }
             }
             Spacer(modifier = Modifier.width(12.dp))
             if (granted) {
@@ -761,7 +871,7 @@ private fun PermissionRow(
                     ),
                     shape = RoundedCornerShape(16.dp)
                 ) {
-                    Text("Grant", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(grantLabel, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -791,6 +901,7 @@ private fun PermissionRow(
 @Composable
 fun ContactsImportStep(
     navController: NavHostController,
+    onboardingViewModel: OnboardingViewModel,
     viewModel: ContactsViewModel = koinViewModel()
 ) {
     val context = LocalContext.current
@@ -818,7 +929,12 @@ fun ContactsImportStep(
     val selectedCount = remember(contacts) { contacts.count { it.isSelected } }
 
     LaunchedEffect(Unit) { viewModel.loadContacts(context) }
-    LaunchedEffect(isSaved) { if (isSaved) navController.navigate("sources") }
+    LaunchedEffect(isSaved) {
+        if (isSaved) {
+            onboardingViewModel.recordWizardStep(OnboardingViewModel.STEP_SOURCES)
+            navController.navigate(OnboardingViewModel.STEP_SOURCES)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -1061,7 +1177,10 @@ fun SourcesSelectionStep(navController: NavHostController, viewModel: Onboarding
 
         Spacer(modifier = Modifier.height(8.dp))
         Button(
-            onClick = { navController.navigate("risk") },
+            onClick = {
+                viewModel.recordWizardStep(OnboardingViewModel.STEP_RISK)
+                navController.navigate(OnboardingViewModel.STEP_RISK)
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
@@ -1276,3 +1395,20 @@ fun RiskThresholdStep(navController: NavHostController, viewModel: OnboardingVie
 }
 
 private enum class CompletionAction { DASHBOARD, PULSE_MODE }
+
+private fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return null
+}
+
+private fun openAppSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = Uri.fromParts("package", context.packageName, null)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    context.startActivity(intent)
+}

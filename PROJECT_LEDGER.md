@@ -39,6 +39,15 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-21 — Permission wizard cleanup, main enable button, and resume at first unfinished step
+Who: Freebuff coding agent (Buffy); at the owner request
+What: Audited every permission in the setup wizard against live code. Removed READ_PHONE_STATE, READ_PHONE_NUMBERS, ANSWER_PHONE_CALLS, READ_CALL_LOG, and WRITE_CALL_LOG from the wizard permission list because no app code uses them (matches Architecture-Contract DEV-14). The manifest is unchanged. The wizard keeps POST_NOTIFICATIONS (Alerts, required on Android 13+) and READ_CONTACTS (Contacts, optional; used by the contacts step), plus the Call screening role. `PermissionsStep` now uses plain names and reasons, has one main action button that requests the missing required runtime permission and then opens the role picker, keeps per-row Allow buttons, and shows Settings with a blocked note when Android will no longer show the prompt. The wizard saves its current step in SettingKeys.WIZARD_STEP and resumes at the first unfinished step; a later step only opens if the required runtime permission and call screening role are still held. Refreshed `design-assets/shield-sg-dashboard.png` from the current 231x294 drawable and updated `design-assets/README.md` for the 78.dp box and 98.dp image height.
+Files touched: android/app/src/main/java/com/signalgate/pulse/ui/onboarding/OnboardingViewModel.kt; android/app/src/main/java/com/signalgate/pulse/ui/onboarding/OnboardingWizardScreen.kt; android/app/src/main/java/com/signalgate/pulse/database/repositories/SettingKeys.kt; design-assets/shield-sg-dashboard.png; design-assets/README.md; PROJECT_LEDGER.md
+Scope: Onboarding wizard permission list, permission step UI, wizard step resume, design-assets copy. No manifest, screening, data, dependency, workflow, or signing change.
+Validation status: `:app:compilePulseDebugKotlin` succeeded; focused `OnboardingViewModelEulaTest` passed; `scripts/check-architecture-drift.sh` OK; `scripts/check-contract.sh --plan Build-Plan.md` OK (104 rules); `scripts/check-evidence-scope.sh` OK; `git diff --check` clean. No device or emulator available, so the wizard and dashboard were not viewed on a device.
+Status: Committed on `newbranch`; not pushed.
+Signature: Freebuff coding agent (Buffy); at the owner request — 2026-12-21
+
 2026-12-21 — Debug-only FLAG_SECURE exception implemented for design capture
 Who: Freebuff coding agent (Buffy); at the owner request
 What: Updated `MainActivity.kt` so debug builds may capture design screenshots/recordings with synthetic or non-production data, while release and release-like builds continue to apply `FLAG_SECURE`. Added `MainActivitySecurityPolicyTest` covering both policy branches. Documented the approved exception in `Architecture-Contract.md` AC-UI-003 and corrected the stale SEC-012 record in `Source-Of-Truth.md`.
