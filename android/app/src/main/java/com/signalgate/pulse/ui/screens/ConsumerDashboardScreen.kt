@@ -206,11 +206,13 @@ fun ConsumerDashboardScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // SG shield asset — pre-rendered PNG with baked cyan glow on the SG
-                    Image(
-                        painter = painterResource(R.drawable.shield_sg_hero),
-                        contentDescription = "Shield",
-                        modifier = Modifier.height(78.dp)
-                    )
+                    Box(modifier = Modifier.height(78.dp), contentAlignment = Alignment.Center) {
+                        Image(
+                            painter = painterResource(R.drawable.shield_sg_hero),
+                            contentDescription = "Shield",
+                            modifier = Modifier.requiredHeight(98.dp)
+                        )
+                    }
 
                     // shieldActive is null until the first RoleManager read finishes.
                     // Show no status text for that moment so a granted role never
