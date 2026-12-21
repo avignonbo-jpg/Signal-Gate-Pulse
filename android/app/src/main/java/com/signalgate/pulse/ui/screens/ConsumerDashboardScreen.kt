@@ -209,7 +209,7 @@ fun ConsumerDashboardScreen(
                     Image(
                         painter = painterResource(R.drawable.shield_sg_hero),
                         contentDescription = "Shield",
-                        modifier = Modifier.size(104.dp)
+                        modifier = Modifier.height(78.dp)
                     )
 
                     // shieldActive is null until the first RoleManager read finishes.
