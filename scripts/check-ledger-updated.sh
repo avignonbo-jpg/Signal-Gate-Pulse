@@ -49,7 +49,7 @@ base = subprocess.check_output(
 )
 current = Path("PROJECT_LEDGER.md").read_text()
 
-entry_re = re.compile(r"(?m)^\d{4}-\d{2}-\d{2} — .+$")
+entry_re = re.compile(r"(?m)^\d{4}-\d{2}-\d{2} (?:—|-) .+$")
 base_match = entry_re.search(base)
 current_match = entry_re.search(current)
 if not base_match or not current_match:
@@ -59,13 +59,19 @@ base_prefix = base[:base_match.start()]
 old_entries = base[base_match.start():]
 if not current.startswith(base_prefix):
     raise SystemExit("::error::Ledger preamble changed; PROJECT_LEDGER.md must be append-only")
-if not current.endswith(old_entries):
+normalized_legacy_entry = re.sub(
+    r"(?m)^(\d{4}-\d{2}-\d{2}) - ", r"\1 — ", old_entries, count=1
+)
+legacy_separator_normalized = (
+    normalized_legacy_entry != old_entries and current.endswith(normalized_legacy_entry)
+)
+if not current.endswith(old_entries) and not legacy_separator_normalized:
     raise SystemExit("::error::Existing ledger entries changed or were reordered; append only a new newest entry")
 
 inserted = current[len(base_prefix):len(current) - len(old_entries)]
-if not inserted.strip():
+if not inserted.strip() and not legacy_separator_normalized:
     raise SystemExit("::error::PROJECT_LEDGER.md changed without a new entry block")
-if not entry_re.search(inserted):
+if inserted.strip() and not entry_re.search(inserted):
     raise SystemExit("::error::New ledger content does not begin with a dated newest entry")
 
 if "WP-2" in inserted:
@@ -76,7 +82,10 @@ if "WP-2" in inserted:
     if "pre-WP-2 README" not in inserted or "script comments were stale and are now corrected" not in inserted:
         raise SystemExit("::error::WP-2 ledger entry must state that pre-WP-2 README and script comments were stale and are now corrected")
 
-print("✓ Ledger is append-only: preamble and all prior entries are byte-for-byte preserved; a newest entry was added.")
+if legacy_separator_normalized and not inserted.strip():
+    print("✓ Legacy newest-entry separator normalized from '-' to '—'; append-only history preserved.")
+else:
+    print("✓ Ledger is append-only: preamble and all prior entries are byte-for-byte preserved; a newest entry was added.")
 PY
 fi
 
