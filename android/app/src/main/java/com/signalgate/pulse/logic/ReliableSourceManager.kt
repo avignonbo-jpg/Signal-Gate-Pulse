@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -30,6 +31,10 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.concurrent.TimeUnit
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * ReliableSourceManager — Phase 3.1: verified production endpoints, resilience.
@@ -61,23 +66,14 @@ import java.util.concurrent.TimeUnit
  *   See: https://github.com/avignonbo-jpg/signalgate-dnc-mirror
  *
  * FCC endpoint decision:
- *   opendata.fcc.gov dataset vakf-fz8e is the FCC's Informal Complaints dataset,
- *   exported via the Socrata Open Data API. This contains consumer-reported
- *   phone numbers but is not a curated blocklist — treat as medium-confidence
- *   signal (confidence = 70), not a hard block source. The primary URL is the
- *   Socrata DOWNLOAD endpoint; the fallback queries the Socrata API directly
- *   with a row limit.
+ *   opendata.fcc.gov dataset vakf-fz8e holds consumer complaints, one row per
+ *   complaint. It is not a curated blocklist, so it is treated as a
+ *   medium-confidence signal (confidence = 70). The app asks the Socrata API to
+ *   group server-side: caller numbers with at least 3 complaints in the last 730
+ *   days. Downloading raw rows exceeds the snapshot record limit. The CSV header
+ *   is the API field name, caller_id_number.
  *
- *   2026-09-01 live verification (see PROJECT_LEDGER.md): FCC_PRIMARY_URL
- *   returned no text to the extractor — it did not resolve to usable data
- *   in that session. FCC_FALLBACK_URL did resolve and returned a current
- *   CSV with "Ticket ID" as its first column and "Caller ID Number" as the
- *   caller-number header, which is the header streamColumnByHeader() below
- *   is pinned to. Fallback behavior is therefore the only live-verified
- *   path as of that session. FCC_PRIMARY_URL's failure has not been
- *   independently re-checked since and may be transient or may mean the
- *   primary endpoint is no longer valid — do not assume it resolves
- *   without re-testing it live.
+ *   There is no FCC fallback URL: a raw-row export cannot pass the sanity limits.
  *
  * Fallback strategy:
  *   Each source has a fallback URL list. On primary failure, each fallback is
@@ -137,10 +133,30 @@ class ReliableSourceManager(
             "https://raw.githubusercontent.com/avignonbo-jpg/signalgate-dnc-mirror/dnc-mirror-pulse/dnc-numbers.json"
         private const val FTC_API_MANIFEST = "$FTC_API_BASE.manifest.json"
 
-        private const val FCC_PRIMARY_URL  =
-            "https://opendata.fcc.gov/api/views/vakf-fz8e/rows.csv?accessType=DOWNLOAD"
-        private const val FCC_FALLBACK_URL =
-            "https://opendata.fcc.gov/api/views/vakf-fz8e/rows.csv?\$limit=50000"
+        private const val FCC_PRIMARY_URL =
+            "https://opendata.fcc.gov/resource/vakf-fz8e.csv"
+        private const val FCC_NUMBER_COLUMN = "caller_id_number"
+        private const val FCC_MIN_COMPLAINTS = 3
+        private const val FCC_WINDOW_DAYS = 730L
+
+        /** Grouped query over a rolling window; OkHttp handles the URL encoding. */
+        internal fun fccQueryUrl(nowMs: Long): String {
+            val formatter = SimpleDateFormat("yyyy-MM-dd'T'00:00:00", Locale.US)
+            formatter.timeZone = TimeZone.getTimeZone("UTC")
+            val cutoff = formatter.format(Date(nowMs - TimeUnit.DAYS.toMillis(FCC_WINDOW_DAYS)))
+            return FCC_PRIMARY_URL.toHttpUrl().newBuilder()
+                .addQueryParameter("\$select", FCC_NUMBER_COLUMN)
+                .addQueryParameter(
+                    "\$where",
+                    "$FCC_NUMBER_COLUMN != 'None' AND $FCC_NUMBER_COLUMN != '' " +
+                        "AND issue_date >= '$cutoff'"
+                )
+                .addQueryParameter("\$group", FCC_NUMBER_COLUMN)
+                .addQueryParameter("\$having", "count(*) >= $FCC_MIN_COMPLAINTS")
+                .addQueryParameter("\$limit", MAX_ENTRIES_PER_SOURCE.toString())
+                .build()
+                .toString()
+        }
 
         val SOURCES = listOf(
             FederalSource(
@@ -169,7 +185,7 @@ class ReliableSourceManager(
             FederalSource(
                 name         = "FCC Consumer Complaints",
                 primaryUrl   = FCC_PRIMARY_URL,
-                fallbackUrls = listOf(FCC_FALLBACK_URL),
+                fallbackUrls = emptyList(),
                 sourceType   = "FCC",
                 priority     = 85,
                 strategy     = FetchStrategy.CSV
@@ -416,9 +432,13 @@ class ReliableSourceManager(
                 val snapshot = when (source.strategy) {
                     FetchStrategy.FTC_REST_API -> {
                         if (url == FTC_API_BASE) fetchFtcApiSnapshot(lastSignedAt)
-                        else fetchCsvSnapshot(url, source.name)
+                        else fetchCsvSnapshot(url, source.name, "Caller ID Number")
                     }
-                    FetchStrategy.CSV -> fetchCsvSnapshot(url, source.name)
+                    FetchStrategy.CSV -> fetchCsvSnapshot(
+                        url = fccQueryUrl(System.currentTimeMillis()),
+                        label = source.name,
+                        numberColumn = FCC_NUMBER_COLUMN
+                    )
                 }
                 if (snapshot.numbers.isNotEmpty()) {
                     Timber.tag(TAG).i("Fetched ${snapshot.numbers.size} numbers from $url")
@@ -503,7 +523,11 @@ class ReliableSourceManager(
      * Streams CSV through the bounded raw parser, then validates/canonicalizes
      * each field and retains metadata for the snapshot sanity boundary.
      */
-    private fun fetchCsvSnapshot(url: String, label: String): FetchedSnapshot {
+    private fun fetchCsvSnapshot(
+        url: String,
+        label: String,
+        numberColumn: String
+    ): FetchedSnapshot {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", "SignalGate-Pulse/1.0")
@@ -525,7 +549,7 @@ class ReliableSourceManager(
             }
             val bodyStream = response.body?.byteStream() ?: throw Exception("Empty body from $label")
             val stream = SizeCappedInputStream(bodyStream, MAX_SNAPSHOT_BYTES)
-            secureCsvParser.streamColumnByHeader(stream, "Caller ID Number") { rawNumber ->
+            secureCsvParser.streamColumnByHeader(stream, numberColumn) { rawNumber ->
                 val normalizedRaw = rawNumber.trim()
                 recordCount++
                 maxFieldLength = maxOf(maxFieldLength, normalizedRaw.length)

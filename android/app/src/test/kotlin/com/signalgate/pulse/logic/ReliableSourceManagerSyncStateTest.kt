@@ -271,7 +271,7 @@ class ReliableSourceManagerSyncStateTest {
             url.host == "raw.githubusercontent.com" && url.encodedPath.endsWith("/dnc-numbers.json")
 
         private fun Request.isFccPrimary(): Boolean =
-            url.host == "opendata.fcc.gov" && url.queryParameter("accessType") == "DOWNLOAD"
+            url.host == "opendata.fcc.gov" && url.encodedPath == "/resource/vakf-fz8e.csv"
     }
 
     private companion object {

@@ -39,6 +39,15 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-22 — FCC source switched to a server-side grouped query
+Who: Claude (Sonnet), chat session.
+What: The FCC source requested raw complaint rows, which the 50,000-record sanity limit cannot accept. It now queries /resource/vakf-fz8e.csv for caller numbers with 3 or more complaints in a rolling 730-day window, and reads the caller_id_number header. The FCC raw-row fallback was removed. The FTC CSV fallback still reads "Caller ID Number".
+Files touched: ReliableSourceManager.kt; ReliableSourceManagerSyncStateTest.kt (request matcher only); ReliableSourceManagerFeedConfidenceTest.kt (FCC CSV header); PROJECT_LEDGER.md.
+Contract consulted: architecture drift script only.
+Validation: Owner ran the equivalent query in Termux on 2026-12-22: HTTP 200, 1,307 numbers. Applied on `newbranch`; `:app:compilePulseDebugKotlin` and `ReliableSourceManager*` unit tests passed on 2026-12-22. CI and a device sync are still required.
+Status: Committed on `newbranch` and packaged in refreshed `SignalGate-Pulse-newbranch.zip`; not closed until mandatory CI passes.
+Signature: Claude (Sonnet) — 2026-12-22
+
 2026-12-21 — Keep VIP allows active when source is off; add prefix-block UI
 Who: Freebuff coding agent (Buffy); at the owner request
 What: (1) User-approved VIP invariant: `UnifiedEntryDao.findEntriesByPhoneNumberWithPriority()` now keeps ALLOW entries from MANUAL sources (Manual User Rules and Contacts Allow List) visible when that source is switched off, while BLOCK entries from disabled sources stay ignored. Updated the decision docs in `DataSourceRepository`. Added real-Room Robolectric test `DataSourceRepositoryVipPrecedenceTest`: a disabled Contacts source ALLOW beats an enabled broad block pattern after Bloom rehydration, and a disabled source's exact BLOCK stays ignored. (2) Manual block-prefix UI: `BlockedNumbersViewModel` adds pattern-sheet state plus `addPatternRule()` validated by `RulePatternValidator` and sent through `SecurityRuleRepository.addManualBlockPattern()`. `BlockAllowListScreen` adds an "Add Prefix" top-bar action, a small Block Prefix bottom sheet, and a PREFIX label on pattern rows. Added `BlockedNumbersViewModelPatternTest` for valid and invalid prefix entry.

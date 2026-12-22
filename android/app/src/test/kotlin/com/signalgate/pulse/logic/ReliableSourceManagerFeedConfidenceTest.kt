@@ -85,7 +85,7 @@ class ReliableSourceManagerFeedConfidenceTest {
 
     @Test
     fun unsignedFccSnapshot_getsConfidence50AndDoesNotRecordSignedAt() = runTest(mainDispatcherRule.dispatcher) {
-        val csv = "Caller ID Number\n+15551234567\n+15557654321\n"
+        val csv = "caller_id_number\n+15551234567\n+15557654321\n"
         val fixture = newFixture(
             signed = false,
             client = OkHttpClient.Builder().addInterceptor { chain ->
