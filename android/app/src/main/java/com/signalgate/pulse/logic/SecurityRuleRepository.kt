@@ -390,6 +390,15 @@ class SecurityRuleRepository(
         return timestamp
     }
 
+    /** Restores a source to healthy after a valid unchanged signed snapshot is accepted as a no-op. */
+    suspend fun recordSourceUnchanged(sourceId: Int) {
+        val timestamp = System.currentTimeMillis()
+        val updatedRows = database.sourceDao().recordSyncUnchanged(sourceId, timestamp)
+        check(updatedRows == 1) {
+            "Unchanged sync could not be recorded for source $sourceId (updatedRows=$updatedRows)"
+        }
+    }
+
     /** Records a pre-activation rejection or fetch failure without touching entries. */
     suspend fun recordSourceFailure(
         sourceId: Int,

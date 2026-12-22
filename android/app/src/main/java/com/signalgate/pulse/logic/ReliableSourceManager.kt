@@ -113,8 +113,7 @@ class ReliableSourceManager(
         private const val UNSIGNED_FEED_CONFIDENCE = 50
         internal val ALLOWED_SOURCE_HOSTS = setOf(
             "raw.githubusercontent.com",
-            "opendata.fcc.gov",
-            "www.ftc.gov"
+            "opendata.fcc.gov"
         )
 
         internal fun ruleConfidenceFor(signedFeed: Boolean): Int =
@@ -162,22 +161,9 @@ class ReliableSourceManager(
             FederalSource(
                 name         = "FTC Do Not Call Registry",
                 primaryUrl   = FTC_API_BASE,
-                // DIR-003 (2026-08-09): liveness of this fallback is unverified and may
-                // already be dead — the FTC is known to embed a publish date into the
-                // real filename, which a static path like this can't track. Left as-is
-                // deliberately, not by oversight: since the mirror architecture above
-                // means this app no longer talks to FTC directly at all, the real
-                // single point of failure is raw.githubusercontent.com availability,
-                // not ftc.gov — and this fallback protects against neither the old
-                // failure mode (may be dead) nor the new one (irrelevant to a GitHub
-                // outage) with any real confidence. A fallback that actually covers a
-                // mirror outage needs genuine infrastructure redundancy, which is
-                // disproportionate to a rare, self-limiting failure (FCC continues
-                // independently; the failure is logged to SyncHistory, not silent).
-                // Revisit only if a real incident shows this gap actually mattering.
-                fallbackUrls = listOf(
-                    "https://www.ftc.gov/system/files/ftc_gov/DNC_Complaint_Numbers.csv"
-                ),
+                // DIR-003: the old www.ftc.gov fallback returned HTTP 404 on device and
+                // hid the real mirror error. The mirror is the only FTC source now.
+                fallbackUrls = emptyList(),
                 sourceType   = "FTC",
                 priority     = 90,
                 strategy     = FetchStrategy.FTC_REST_API
@@ -236,7 +222,8 @@ class ReliableSourceManager(
         val snapshotVersion: String?,
         val snapshotHash: String?,
         val signedAt: String? = null,
-        val isSigned: Boolean = false
+        val isSigned: Boolean = false,
+        val isUnchanged: Boolean = false
     )
 
     // AppModule binds this manager as a singleton, shared by startup and the worker.
@@ -313,12 +300,30 @@ class ReliableSourceManager(
                 return@withLock SyncResult(source.name, 0, false, "Unable to ensure source row")
             }
             sourceIdForFailure = sourceId
-            hadAcceptedSnapshot = dataSourceRepository.getSourceById(sourceId)?.lastAcceptedSnapshot != null
+            val priorSource = dataSourceRepository.getSourceById(sourceId)
+            hadAcceptedSnapshot = priorSource?.lastAcceptedSnapshot != null
+            val acceptedSnapshotHash = priorSource?.snapshotHash
             val attemptTimestamp = securityRuleRepository.beginSourceSync(sourceId)
             val lastSignedAt = securityRuleRepository.getLastAcceptedSignedAt(sourceId)
             val fetchStartMs = System.currentTimeMillis()
-            val snapshot = fetchWithFallback(source, lastSignedAt)
+            val snapshot = fetchWithFallback(source, lastSignedAt, acceptedSnapshotHash)
             val fetchDurationMs = System.currentTimeMillis() - fetchStartMs
+            if (snapshot.isUnchanged) {
+                securityRuleRepository.recordSourceUnchanged(sourceId)
+                val totalDurationMs = System.currentTimeMillis() - syncStartMs
+                recordSyncHistory(
+                    sourceId = sourceId,
+                    status = "SUCCESS",
+                    entriesAdded = 0,
+                    entriesRemoved = 0,
+                    duration = totalDurationMs
+                )
+                Timber.tag(TAG).i(
+                    "Unchanged signed snapshot for ${source.name}; accepted as successful no-op, " +
+                        "total_duration_ms=$totalDurationMs"
+                )
+                return@withLock SyncResult(source.name, 0, true)
+            }
             Timber.tag(TAG).i(
                 "Fetched ${source.name}: numbers=${snapshot.numbers.size}, duration_ms=$fetchDurationMs"
             )
@@ -423,7 +428,8 @@ class ReliableSourceManager(
 
     private fun fetchWithFallback(
         source: FederalSource,
-        lastSignedAt: String? = null
+        lastSignedAt: String? = null,
+        acceptedSnapshotHash: String? = null
     ): FetchedSnapshot {
         val urls = listOf(source.primaryUrl) + source.fallbackUrls
         var lastError: Exception? = null
@@ -431,8 +437,11 @@ class ReliableSourceManager(
             try {
                 val snapshot = when (source.strategy) {
                     FetchStrategy.FTC_REST_API -> {
-                        if (url == FTC_API_BASE) fetchFtcApiSnapshot(lastSignedAt)
-                        else fetchCsvSnapshot(url, source.name, "Caller ID Number")
+                        if (url == FTC_API_BASE) {
+                            fetchFtcApiSnapshot(lastSignedAt, acceptedSnapshotHash)
+                        } else {
+                            fetchCsvSnapshot(url, source.name, "Caller ID Number")
+                        }
                     }
                     FetchStrategy.CSV -> fetchCsvSnapshot(
                         url = fccQueryUrl(System.currentTimeMillis()),
@@ -440,7 +449,7 @@ class ReliableSourceManager(
                         numberColumn = FCC_NUMBER_COLUMN
                     )
                 }
-                if (snapshot.numbers.isNotEmpty()) {
+                if (snapshot.isUnchanged || snapshot.numbers.isNotEmpty()) {
                     Timber.tag(TAG).i("Fetched ${snapshot.numbers.size} numbers from $url")
                     return snapshot
                 }
@@ -457,7 +466,10 @@ class ReliableSourceManager(
      * Fetches the bounded FTC mirror candidate and records all sanity metadata
      * before the application boundary decides whether it may be activated.
      */
-    private fun fetchFtcApiSnapshot(lastSignedAt: String? = null): FetchedSnapshot {
+    private fun fetchFtcApiSnapshot(
+        lastSignedAt: String? = null,
+        acceptedSnapshotHash: String? = null
+    ): FetchedSnapshot {
         val body = fetchRawBody(FTC_API_BASE, "FTC DNC mirror")
         val manifestBody = fetchRawBody(FTC_API_MANIFEST, "FTC DNC mirror manifest")
         val manifest = when (val parsed = ArtifactAuthenticityVerifier.parseManifest(manifestBody.text)) {
@@ -472,7 +484,48 @@ class ReliableSourceManager(
                 throw IllegalArgumentException("Stored signedAt replay floor is invalid")
             }
         }
-        when (val authenticity = verifySignedManifest(body.bytes, manifest, minimumSignedAt)) {
+        val signedAt = try {
+            Instant.parse(manifest.signedAt)
+        } catch (_: Exception) {
+            null
+        }
+        val isReplayCandidate = minimumSignedAt != null &&
+            signedAt != null &&
+            !signedAt.isAfter(minimumSignedAt)
+        val authenticity = if (isReplayCandidate) {
+            val verifiedWithoutFloor = verifySignedManifest(body.bytes, manifest, null)
+            if (verifiedWithoutFloor == ArtifactAuthenticityVerifier.Result.Verified &&
+                signedAt == minimumSignedAt &&
+                acceptedSnapshotHash != null &&
+                manifest.sha256Hex == acceptedSnapshotHash
+            ) {
+                return FetchedSnapshot(
+                    numbers = emptyList(),
+                    contentType = body.contentType,
+                    charset = body.charset,
+                    byteCount = body.byteCount,
+                    recordCount = 0,
+                    duplicateRecordCount = 0,
+                    maxObservedFieldLength = 0,
+                    malformedRecordCount = 0,
+                    fetchedAt = body.fetchedAt,
+                    expectedContentTypes = setOf("application/json", "text/plain"),
+                    snapshotVersion = manifest.signedAt,
+                    snapshotHash = manifest.sha256Hex,
+                    signedAt = manifest.signedAt,
+                    isSigned = true,
+                    isUnchanged = true
+                )
+            }
+            if (verifiedWithoutFloor == ArtifactAuthenticityVerifier.Result.Verified) {
+                verifySignedManifest(body.bytes, manifest, minimumSignedAt)
+            } else {
+                verifiedWithoutFloor
+            }
+        } else {
+            verifySignedManifest(body.bytes, manifest, minimumSignedAt)
+        }
+        when (authenticity) {
             ArtifactAuthenticityVerifier.Result.Verified -> Unit
             is ArtifactAuthenticityVerifier.Result.Failed ->
                 throw IllegalArgumentException("Snapshot authenticity rejected: ${authenticity.reason}")

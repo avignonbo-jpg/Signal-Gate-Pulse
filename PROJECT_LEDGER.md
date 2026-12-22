@@ -39,6 +39,15 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-22 — Accept unchanged FTC snapshot as no-op; remove dead FTC fallback
+Who: Freebuff coding agent (Buffy); at the owner request
+What: Re-syncing the same signed FTC mirror snapshot now succeeds as a no-op instead of failing with "Manifest replay detected". If the manifest verifies without the replay floor, its signedAt equals the stored accepted signedAt, and its payload hash matches the stored snapshot hash, the manager restores the source to healthy and records a zero-entry SUCCESS without replacing entries or the signedAt floor. The dead www.ftc.gov FTC fallback URL and its allowlist host were removed; the mirror is the only FTC source. Added `ReliableSourceManagerUnchangedSnapshotTest`.
+Files touched: ReliableSourceManager.kt; SecurityRuleRepository.kt; DatabaseDAOs.kt; ReliableSourceManagerUnchangedSnapshotTest.kt; PROJECT_LEDGER.md.
+Contract consulted: architecture drift script.
+Validation: `:app:compilePulseDebugKotlin` and `ReliableSourceManager*` unit tests passed on 2026-12-22 (25 tests). Device re-sync is still required.
+Status: Committed on `newbranch` and packaged in refreshed `SignalGate-Pulse-newbranch.zip`; not pushed.
+Signature: Freebuff coding agent (Buffy); at the owner request — 2026-12-22
+
 2026-12-22 — FCC source switched to a server-side grouped query
 Who: Claude (Sonnet), chat session.
 What: The FCC source requested raw complaint rows, which the 50,000-record sanity limit cannot accept. It now queries /resource/vakf-fz8e.csv for caller numbers with 3 or more complaints in a rolling 730-day window, and reads the caller_id_number header. The FCC raw-row fallback was removed. The FTC CSV fallback still reads "Caller ID Number".
