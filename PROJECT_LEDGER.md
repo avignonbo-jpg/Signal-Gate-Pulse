@@ -39,6 +39,42 @@ StartupTimingTest not in mandatory CI — resolved: `.github/workflows/pulse-ins
 Session Log
 (Newest entry on top).
 
+2026-12-22 — Add focused test for low-battery schedule update
+Who: Freebuff coding agent (Buffy); at the owner request
+What: Extracted the inner schedule update into an internal `applyScheduleUpdate(workManager, allowSyncOnLowBattery)` helper so it can be tested without starting WorkManager. Added `CommunitySyncScheduleTest`: turning Sync on low battery enqueues an UPDATE of the daily job with network-only constraints, and turning it off enqueues an UPDATE with the not-low-battery constraint restored. Both requests stay periodic at 24 hours.
+Files touched: CommunitySyncWorker.kt; CommunitySyncScheduleTest.kt (new); PROJECT_LEDGER.md.
+Contract consulted: Architecture-Contract.md (AC-CMP-007 unchanged); architecture drift script.
+Validation: `:app:testPulseDebugUnitTest` passed on 2026-12-22 for CommunitySyncScheduleTest and CommunitySyncWorkerTest. Architecture drift, contract, evidence scope, and ledger checks passed.
+Status: Committed on `newbranch` and packaged in refreshed `SignalGate-Pulse-newbranch.zip`; not pushed.
+Signature: Freebuff coding agent (Buffy); at the owner request — 2026-12-22
+
+2026-12-22 — Review low-battery warning and post-onboarding battery prompt
+Who: Freebuff coding agent (Buffy); at the owner request
+What: Fresh-eyes review simplified the battery warning and prompt paths. One shared composable now reads the battery status, listens to ACTION_BATTERY_CHANGED for live charge and percent changes, and computes the stale-source warning for both the dashboard and Data Sources. The dashboard battery card and prompt now wait for onboarding completion, so they cannot appear during onboarding routing. The low-battery choice now updates the WorkManager schedule before saving the setting, so a schedule failure does not leave a saved setting that the UI treats as active; DashboardViewModel now reports that error through the existing toast path. Turning on Sync on low battery in Data Sources while the stale warning is visible now also starts a manual sync. Added freshness tests for mixed source states and for the newest success timestamp.
+Files touched: SyncBatteryPolicy.kt; LowBatterySyncCard.kt; ConsumerDashboardScreen.kt; SourcesScreen.kt; DashboardViewModel.kt; SourcesViewModel.kt; ReliableSourceManagerPolicyTest.kt; ReliableSourceManagerDisabledSourceTest.kt; PROJECT_LEDGER.md.
+Contract consulted: Architecture-Contract.md (AC-CMP-007 unchanged); architecture drift script.
+Validation: `:app:compilePulseDebugKotlin`, `:app:compilePulseDebugUnitTestKotlin`, and focused unit tests passed on 2026-12-22 (SyncBatteryPolicyTest, ReliableSourceManagerPolicyTest, ReliableSourceManagerDisabledSourceTest, CommunitySyncWorkerTest, SourcesViewModelDeletionTest). Architecture drift, contract, evidence scope, and ledger checks passed. Device run and UI view are still required.
+Status: Committed on `newbranch` and packaged in refreshed `SignalGate-Pulse-newbranch.zip`; not pushed. Device run and UI view are still required.
+Signature: Freebuff coding agent (Buffy); at the owner request — 2026-12-22
+
+2026-12-22 — Warn about low-battery sync delay; surface battery optimization after onboarding
+Who: Freebuff coding agent (Buffy); at the owner request
+What: The daily sync worker keeps the not-low-battery constraint by default, so Data Sources and the dashboard now show a warning when the battery is at or below 15%, an enabled federal source is stale, and low-battery sync is off. The warning offers Sync now or Allow on low battery. Data Sources has a Sync on low battery switch that saves to SettingKeys and updates the unique periodic job through WorkManager UPDATE; MainApplication re-applies the saved choice after database readiness. The battery optimization exemption is now requested after onboarding completes: the first dashboard visit shows a one-time dialog (Allow or Not now), and a persistent dashboard card remains until the exemption is granted. Both paths use shared helpers in BatteryOptimization.kt. AC-CMP-007 now records the user-controlled low-battery override and the network-only startup catch-up.
+Files touched: SyncBatteryPolicy.kt (new); BatteryOptimization.kt (new); LowBatterySyncCard.kt (new); SyncBatteryPolicyTest.kt (new); SettingKeys.kt; CommunitySyncWorker.kt; MainApplication.kt; DashboardViewModel.kt; ConsumerDashboardScreen.kt; SourcesViewModel.kt; SourcesScreen.kt; PermissionSettingsScreen.kt; Architecture-Contract.md; PROJECT_LEDGER.md.
+Contract consulted: Architecture-Contract.md (AC-CMP-007 updated); architecture drift script.
+Validation: `:app:compilePulseDebugKotlin`, `:app:compilePulseDebugUnitTestKotlin`, and focused unit tests passed on 2026-12-22 (SyncBatteryPolicyTest, CommunitySyncWorkerTest, ReliableSourceManagerPolicyTest, ReliableSourceManagerDisabledSourceTest, SourcesViewModelDeletionTest, OnboardingViewModelEulaTest). Architecture drift, contract, evidence scope, and ledger checks passed. Device run and UI view are still required.
+Status: Committed on `newbranch` with the startup catch-up and Step 1 button changes; packaged in refreshed `SignalGate-Pulse-newbranch.zip`; not pushed. Device run and UI view are still required.
+Signature: Freebuff coding agent (Buffy); at the owner request — 2026-12-22
+
+2026-12-22 — Run startup catch-up sync for stale data; fix Step 1 button label
+Who: Freebuff coding agent (Buffy); at the owner request
+What: A clean install showed 0 FTC/FCC entries because the daily periodic job requires a non-low battery and did not run at 12-14% battery. MainApplication now enqueues a unique one-time startup catch-up worker after database readiness. The worker uses a network constraint only, checks that an enabled federal source is missing, empty, or not refreshed for 24 hours, and skips when fresh. A successful unchanged FTC snapshot now also updates `lastSynced` so it counts as fresh. The Step 1 permissions button now uses smaller one-line text, tighter spacing, and wider content padding so "ENABLE REQUIRED ITEMS" is fully visible.
+Files touched: CommunitySyncWorker.kt; MainApplication.kt; ReliableSourceManager.kt; DatabaseDAOs.kt; OnboardingWizardScreen.kt; CommunitySyncWorkerTest.kt; ReliableSourceManagerPolicyTest.kt; ReliableSourceManagerDisabledSourceTest.kt; PROJECT_LEDGER.md.
+Contract consulted: architecture drift script.
+Validation: `:app:compilePulseDebugKotlin`, `:app:compilePulseDebugUnitTestKotlin`, and focused unit tests passed on 2026-12-22 (CommunitySyncWorkerTest, ReliableSourceManagerPolicyTest, ReliableSourceManagerDisabledSourceTest). Device run and UI view are still required.
+Status: Working tree change on `newbranch`; not committed or pushed.
+Signature: Freebuff coding agent (Buffy); at the owner request — 2026-12-22
+
 2026-12-22 — Accept unchanged FTC snapshot as no-op; remove dead FTC fallback
 Who: Freebuff coding agent (Buffy); at the owner request
 What: Re-syncing the same signed FTC mirror snapshot now succeeds as a no-op instead of failing with "Manifest replay detected". If the manifest verifies without the replay floor, its signedAt equals the stored accepted signedAt, and its payload hash matches the stored snapshot hash, the manager restores the source to healthy and records a zero-entry SUCCESS without replacing entries or the signedAt floor. The dead www.ftc.gov FTC fallback URL and its allowlist host were removed; the mirror is the only FTC source. Added `ReliableSourceManagerUnchangedSnapshotTest`.

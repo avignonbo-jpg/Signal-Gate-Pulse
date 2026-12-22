@@ -1,12 +1,15 @@
 package com.signalgate.pulse.ui.screens
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.signalgate.pulse.database.entities.SourceEntity
 import com.signalgate.pulse.database.repositories.DataSourceRepository
 import com.signalgate.pulse.database.repositories.ProtectedSourceDeletionException
+import com.signalgate.pulse.database.repositories.SettingKeys
 import com.signalgate.pulse.database.repositories.SettingRepository
 import com.signalgate.pulse.logic.SourceSyncUseCase
+import com.signalgate.pulse.workers.CommunitySyncWorker
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -63,8 +66,39 @@ class SourcesViewModel(
     private val _sourceActionError = MutableStateFlow<String?>(null)
     val sourceActionError: StateFlow<String?> = _sourceActionError.asStateFlow()
 
+    private val _allowSyncOnLowBattery = MutableStateFlow(false)
+    val allowSyncOnLowBattery: StateFlow<Boolean> = _allowSyncOnLowBattery.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            _allowSyncOnLowBattery.value = runCatching {
+                settingRepository.getSettingValue(SettingKeys.SYNC_ON_LOW_BATTERY) == "true"
+            }.getOrDefault(false)
+        }
+    }
+
     fun clearSourceActionError() {
         _sourceActionError.value = null
+    }
+
+    /** Saves the low-battery choice and applies it to the daily sync job. */
+    fun setSyncOnLowBattery(context: Context, enabled: Boolean) {
+        viewModelScope.launch {
+            _sourceActionError.value = null
+            try {
+                // Apply the schedule first so a WorkManager failure does not
+                // leave a saved setting that the current UI treats as active.
+                CommunitySyncWorker.updateSchedule(context.applicationContext, enabled)
+                settingRepository.setSetting(
+                    SettingKeys.SYNC_ON_LOW_BATTERY,
+                    enabled.toString()
+                )
+                _allowSyncOnLowBattery.value = enabled
+            } catch (e: Exception) {
+                Timber.tag(TAG).e(e, "Failed to update low-battery sync setting")
+                _sourceActionError.value = "Couldn't update the low-battery sync setting. Please try again."
+            }
+        }
     }
 
     /**

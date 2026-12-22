@@ -28,6 +28,72 @@ class ReliableSourceManagerPolicyTest {
     }
 
     @Test
+    fun freshness_allowsFreshEnabledSources_andFlagsMissingEmptyOldOrEnabledStaleSources() {
+        val now = 10L * ReliableSourceManager.STALE_AFTER_MS
+        val fresh = SourceEntity(
+            name = "Fresh",
+            type = "FTC",
+            pathOrUrl = "test",
+            lastSynced = now - 1_000L,
+            lastAcceptedSnapshot = now - 1_000L,
+            entriesCount = 5
+        )
+
+        assertFalse(ReliableSourceManager.isSourceStale(fresh, now))
+        assertTrue(ReliableSourceManager.isSourceStale(null, now))
+        assertTrue(ReliableSourceManager.isSourceStale(fresh.copy(entriesCount = 0), now))
+        assertTrue(
+            ReliableSourceManager.isSourceStale(
+                fresh.copy(
+                    lastSynced = now - ReliableSourceManager.STALE_AFTER_MS,
+                    lastAcceptedSnapshot = now - ReliableSourceManager.STALE_AFTER_MS
+                ),
+                now
+            )
+        )
+        assertTrue(
+            ReliableSourceManager.isSourceStale(
+                fresh.copy(lastSynced = 0L, lastAcceptedSnapshot = null),
+                now
+            )
+        )
+        assertFalse(
+            ReliableSourceManager.isSourceStale(
+                fresh.copy(
+                    isEnabled = false,
+                    lastSynced = 0L,
+                    lastAcceptedSnapshot = null,
+                    entriesCount = 0
+                ),
+                now
+            )
+        )
+    }
+
+    @Test
+    fun freshness_usesTheNewestSuccessTimestamp() {
+        val now = 10L * ReliableSourceManager.STALE_AFTER_MS
+        val old = now - ReliableSourceManager.STALE_AFTER_MS
+        val fresh = now - 1_000L
+        val source = SourceEntity(
+            name = "Source",
+            type = "FTC",
+            pathOrUrl = "test",
+            lastSynced = fresh,
+            lastAcceptedSnapshot = old,
+            entriesCount = 5
+        )
+
+        assertFalse(ReliableSourceManager.isSourceStale(source, now))
+        assertFalse(
+            ReliableSourceManager.isSourceStale(
+                source.copy(lastSynced = old, lastAcceptedSnapshot = fresh),
+                now
+            )
+        )
+    }
+
+    @Test
     fun isManagedFederalSource_requiresMatchingTypeAndName() {
         assertTrue(
             ReliableSourceManager.isManagedFederalSource(

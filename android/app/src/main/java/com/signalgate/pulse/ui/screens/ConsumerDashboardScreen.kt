@@ -37,6 +37,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.signalgate.pulse.R
+import com.signalgate.pulse.ui.components.AdvancedGlassCard
+import com.signalgate.pulse.ui.components.LowBatterySyncCard
+import com.signalgate.pulse.ui.components.isIgnoringBatteryOptimizations
+import com.signalgate.pulse.ui.components.rememberLowBatterySyncWarningState
+import com.signalgate.pulse.ui.components.requestBatteryOptimizationExemption
 import com.signalgate.pulse.ui.dashboard.DashboardViewModel
 import com.signalgate.pulse.ui.theme.*
 import org.koin.androidx.compose.koinViewModel
@@ -74,6 +79,16 @@ fun ConsumerDashboardScreen(
     val blockedToday by viewModel.blockedToday.collectAsState()
     val callsScreened by viewModel.callsScreenedToday.collectAsState(initial = 0)
     val sourceActionError by viewModel.sourceActionError.collectAsState()
+    val isSyncing by viewModel.isSyncing.collectAsState()
+    val sources by viewModel.dataSources.collectAsState(initial = emptyList())
+    val allowSyncOnLowBattery by viewModel.allowSyncOnLowBattery.collectAsState()
+    val batteryPromptSeen by viewModel.batteryOptimizationPromptSeen.collectAsState()
+
+    var batteryExempt by remember { mutableStateOf(isIgnoringBatteryOptimizations(context)) }
+    val lowBatteryWarning = rememberLowBatterySyncWarningState(
+        sources = sources,
+        allowSyncOnLowBattery = allowSyncOnLowBattery
+    )
 
     LaunchedEffect(sourceActionError) {
         sourceActionError?.let { message ->
@@ -106,6 +121,7 @@ fun ConsumerDashboardScreen(
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.checkShieldStatus(context)
                 viewModel.refreshCounters()
+                batteryExempt = isIgnoringBatteryOptimizations(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -264,6 +280,24 @@ fun ConsumerDashboardScreen(
                 }
             }
 
+            if (isOnboardingComplete == true && batteryExempt == false) {
+                BatteryOptimizationCard(
+                    onAllow = { requestBatteryOptimizationExemption(context) }
+                )
+            }
+
+            if (isOnboardingComplete == true && lowBatteryWarning.showWarning) {
+                LowBatterySyncCard(
+                    batteryPercent = lowBatteryWarning.batteryPercent,
+                    isSyncing = isSyncing,
+                    onSyncNow = { viewModel.syncAllSources() },
+                    onAllowLowBattery = {
+                        viewModel.setSyncOnLowBattery(context, true)
+                        viewModel.syncAllSources()
+                    }
+                )
+            }
+
             // ── Stat cards ───────────────────────────────────────────────────
             StatCard(
                 icon = Icons.Default.Phone,
@@ -322,6 +356,59 @@ fun ConsumerDashboardScreen(
             // this fixed. See PROJECT_LEDGER.md, 2026-08-15 entry.
 
             Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+
+    // Post-onboarding prompt: battery optimization can only be requested after
+    // onboarding completes, so ask once on the first dashboard visit.
+    val showBatteryOptimizationPrompt =
+        isOnboardingComplete == true && batteryExempt == false && batteryPromptSeen == false
+    if (showBatteryOptimizationPrompt) {
+        AlertDialog(
+            onDismissRequest = { viewModel.markBatteryOptimizationPromptSeen() },
+            title = { Text("Keep Pulse running in the background") },
+            text = {
+                Text(
+                    "Android battery saving can pause call screening and automatic data " +
+                        "sync when the screen is off. Allow SignalGate Pulse to run without " +
+                        "battery limits. You can change this later in Permission Settings."
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.markBatteryOptimizationPromptSeen()
+                    requestBatteryOptimizationExemption(context)
+                }) {
+                    Text("Allow")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.markBatteryOptimizationPromptSeen() }) {
+                    Text("Not now")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun BatteryOptimizationCard(onAllow: () -> Unit) {
+    AdvancedGlassCard {
+        Text(
+            text = "Battery optimization is on",
+            color = TextPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Android can pause call screening and data sync in the background.",
+            color = TextSecondary,
+            fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        TextButton(onClick = onAllow) {
+            Text("Allow background running")
         }
     }
 }

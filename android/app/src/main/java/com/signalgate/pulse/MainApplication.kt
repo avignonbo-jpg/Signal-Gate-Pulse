@@ -8,6 +8,8 @@ import com.signalgate.pulse.di.initializeDatabase
 import com.signalgate.pulse.di.rehydrateBloomFiltersInBackground
 import com.signalgate.pulse.di.runRetentionMaintenanceInBackground
 import com.signalgate.pulse.di.verifyScreeningHealthInBackground
+import com.signalgate.pulse.database.repositories.SettingKeys
+import com.signalgate.pulse.database.repositories.SettingRepository
 import com.signalgate.pulse.diagnostics.AppLogCapture
 import com.signalgate.pulse.security.SecurityUtils
 import com.signalgate.pulse.ui.notifications.NotificationChannelManager
@@ -17,9 +19,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import timber.log.Timber
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
+import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 
 /**
@@ -109,6 +113,19 @@ class MainApplication : Application(), Configuration.Provider {
         NotificationChannelManager.createAllChannels(this)
 
         CommunitySyncWorker.schedule(this)
+        // Catch up stale or missing federal data soon after startup. Wait for
+        // database readiness so the source rows exist before the worker checks them.
+        applicationScope.launch(Dispatchers.IO) {
+            if (!StartupCoordinator.awaitDatabaseReady()) return@launch
+            runCatching {
+                val allowLowBattery = GlobalContext.get()
+                    .get<SettingRepository>()
+                    .getSettingValue(SettingKeys.SYNC_ON_LOW_BATTERY) == "true"
+                CommunitySyncWorker.updateSchedule(this@MainApplication, allowLowBattery)
+            }.onFailure { Timber.e(it, "Failed to apply low-battery sync schedule") }
+            runCatching { CommunitySyncWorker.scheduleStartupCatchUp(this@MainApplication) }
+                .onFailure { Timber.e(it, "Failed to schedule startup source sync") }
+        }
 
         // Signals MainActivity's splash screen (installSplashScreen()'s
         // keepOnScreenCondition) that the bounded startup wait has finished.

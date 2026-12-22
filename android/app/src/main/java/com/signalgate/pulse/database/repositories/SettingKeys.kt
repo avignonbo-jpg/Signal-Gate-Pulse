@@ -49,6 +49,16 @@ object SettingKeys {
 
     /** Epoch milliseconds of the last role-loss SECURITY_ALERT notification. */
     const val SECURITY_ALERT_LAST_POSTED = "security_alert_last_posted"
+
+    /**
+     * User choice for the daily sync worker: "true" removes the not-low-battery
+     * constraint so automatic sync can run at or below 15% battery. Default is
+     * "false" (work waits for the battery to charge).
+     */
+    const val SYNC_ON_LOW_BATTERY = "sync_on_low_battery"
+
+    /** "true" after the post-onboarding battery optimization prompt is answered. */
+    const val BATTERY_OPTIMIZATION_PROMPT_SHOWN = "battery_optimization_prompt_shown"
 }
 
 /**

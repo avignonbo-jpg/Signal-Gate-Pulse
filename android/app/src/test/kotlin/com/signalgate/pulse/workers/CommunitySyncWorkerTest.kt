@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.signalgate.pulse.logic.ReliableSourceManager
 import com.signalgate.pulse.security.ScreeningHealthMonitor
 import kotlinx.coroutines.CancellationException
@@ -17,7 +18,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Answers
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
@@ -104,8 +108,36 @@ class CommunitySyncWorkerTest {
         assertTrue(result is ListenableWorker.Result.Success)
     }
 
-    private fun worker(): CommunitySyncWorker {
+    @Test
+    fun startupCatchUp_skipsWhenSourcesAreFresh(): Unit = runBlocking {
+        whenever(manager.hasStaleFederalSources(any())).thenReturn(false)
+
+        val result = worker(onlyIfStale = true).doWork()
+
+        assertTrue(result is ListenableWorker.Result.Success)
+        verify(manager).hasStaleFederalSources(any())
+        verify(manager, never()).syncAllFederalSources()
+        verify(screeningHealthMonitor, never()).verifyAndNotify()
+    }
+
+    @Test
+    fun startupCatchUp_syncsWhenSourcesAreStale(): Unit = runBlocking {
+        whenever(manager.hasStaleFederalSources(any())).thenReturn(true)
+        whenever(manager.syncAllFederalSources()).thenReturn(
+            listOf(ReliableSourceManager.SyncResult("FTC", 1, success = true))
+        )
+
+        val result = worker(onlyIfStale = true).doWork()
+
+        assertTrue(result is ListenableWorker.Result.Success)
+        verify(manager).syncAllFederalSources()
+    }
+
+    private fun worker(onlyIfStale: Boolean = false): CommunitySyncWorker {
         val parameters = mock<WorkerParameters>(defaultAnswer = Answers.RETURNS_DEEP_STUBS)
+        whenever(parameters.inputData).thenReturn(
+            workDataOf(CommunitySyncWorker.KEY_ONLY_IF_STALE to onlyIfStale)
+        )
         return CommunitySyncWorker(context, parameters)
     }
 }

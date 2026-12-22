@@ -375,7 +375,7 @@ Controls are mapped per rule in Appendix B. MASTG alignment is stated at test-ca
 - Owner layer: Platform
 - Severity: High
 
-**AC-CMP-007** — MUST: Background sync MUST use WorkManager with network and battery constraints and unique work.
+**AC-CMP-007** — MUST: Background sync MUST use WorkManager unique work with network constraints. Periodic sync MUST also keep the not-low-battery constraint unless the user turns on the low-battery sync setting; the one-time startup catch-up may use the network constraint only.
 - Rationale: Platform fit.
 - Verification: Unit test; manifest review
 - Owner layer: Platform

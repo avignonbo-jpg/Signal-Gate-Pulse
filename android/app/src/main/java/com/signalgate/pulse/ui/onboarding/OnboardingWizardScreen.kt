@@ -717,20 +717,23 @@ fun PermissionsStep(navController: NavHostController, viewModel: OnboardingViewM
                 containerColor = NeonCyan.copy(alpha = 0.2f),
                 contentColor = TextPrimary
             ),
-            shape = RoundedCornerShape(28.dp)
+            shape = RoundedCornerShape(28.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
         ) {
             Icon(
                 imageVector = if (allReady) Icons.Default.CheckCircle else Icons.Default.Lock,
                 contentDescription = null,
                 tint = if (allReady) NeonCyan else TextPrimary,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(18.dp)
             )
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = mainActionLabel,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp
+                letterSpacing = 0.5.sp,
+                maxLines = 1,
+                softWrap = false
             )
         }
         if (!allReady) {

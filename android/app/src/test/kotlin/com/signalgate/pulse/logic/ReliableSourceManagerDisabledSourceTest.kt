@@ -7,6 +7,7 @@ import com.signalgate.pulse.database.repositories.DataSourceRepository
 import com.signalgate.pulse.database.repositories.SyncHistoryRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -46,6 +47,70 @@ class ReliableSourceManagerDisabledSourceTest {
         assertTrue(results.isEmpty())
         verify(dataSourceRepository).getSourceByName("FTC Do Not Call Registry")
         verify(dataSourceRepository).getSourceByName("FCC Consumer Complaints")
+        Unit
+    }
+
+    @Test
+    fun staleCheck_isTrueWhenManagedRowsAreMissing() = runBlocking {
+        whenever(dataSourceRepository.getSourceByName(any())).thenReturn(null)
+
+        assertTrue(manager.hasStaleFederalSources(nowMs = 10_000L))
+        Unit
+    }
+
+    @Test
+    fun staleCheck_isFalseForFreshOrDisabledRows() = runBlocking {
+        val now = 10_000L
+        val disabled = SourceEntity(
+            id = 7,
+            name = "FTC Do Not Call Registry",
+            type = "FTC",
+            pathOrUrl = "https://example.invalid/ftc",
+            isEnabled = false
+        )
+        whenever(dataSourceRepository.getSourceByName(any())).thenReturn(disabled)
+        assertFalse(manager.hasStaleFederalSources(now))
+
+        val freshFtc = SourceEntity(
+            name = "FTC Do Not Call Registry",
+            type = "FTC",
+            pathOrUrl = "test",
+            lastSynced = now,
+            lastAcceptedSnapshot = now,
+            entriesCount = 3
+        )
+        whenever(dataSourceRepository.getSourceByName("FTC Do Not Call Registry"))
+            .thenReturn(freshFtc)
+        whenever(dataSourceRepository.getSourceByName("FCC Consumer Complaints"))
+            .thenReturn(freshFtc.copy(name = "FCC Consumer Complaints", type = "FCC"))
+
+        assertFalse(manager.hasStaleFederalSources(now))
+        Unit
+    }
+
+    @Test
+    fun staleCheck_trueWhenOneSourceIsStaleAndTheOtherIsFresh() = runBlocking {
+        val now = 10_000L
+        val staleFtc = SourceEntity(
+            name = "FTC Do Not Call Registry",
+            type = "FTC",
+            pathOrUrl = "test",
+            entriesCount = 0
+        )
+        val freshFcc = SourceEntity(
+            name = "FCC Consumer Complaints",
+            type = "FCC",
+            pathOrUrl = "test",
+            lastSynced = now,
+            lastAcceptedSnapshot = now,
+            entriesCount = 3
+        )
+        whenever(dataSourceRepository.getSourceByName("FTC Do Not Call Registry"))
+            .thenReturn(staleFtc)
+        whenever(dataSourceRepository.getSourceByName("FCC Consumer Complaints"))
+            .thenReturn(freshFcc)
+
+        assertTrue(manager.hasStaleFederalSources(now))
         Unit
     }
 

@@ -138,6 +138,9 @@ class ReliableSourceManager(
         private const val FCC_MIN_COMPLAINTS = 3
         private const val FCC_WINDOW_DAYS = 730L
 
+        /** Startup catch-up runs when an enabled source has no data or data older than this. */
+        internal const val STALE_AFTER_MS = 24L * 60L * 60L * 1000L
+
         /** Grouped query over a rolling window; OkHttp handles the URL encoding. */
         internal fun fccQueryUrl(nowMs: Long): String {
             val formatter = SimpleDateFormat("yyyy-MM-dd'T'00:00:00", Locale.US)
@@ -188,6 +191,18 @@ class ReliableSourceManager(
 
         internal fun shouldSyncAutomatically(source: SourceEntity?): Boolean =
             source?.isEnabled != false
+
+        /** Enabled managed sources are stale when missing, empty, or not refreshed for 24 hours. */
+        internal fun isSourceStale(
+            source: SourceEntity?,
+            nowMs: Long = System.currentTimeMillis()
+        ): Boolean {
+            if (!shouldSyncAutomatically(source)) return false
+            if (source == null) return true
+            if (source.entriesCount <= 0) return true
+            val lastSuccess = maxOf(source.lastSynced, source.lastAcceptedSnapshot ?: 0L)
+            return lastSuccess <= 0L || nowMs - lastSuccess >= STALE_AFTER_MS
+        }
     }
 
     enum class FetchStrategy { FTC_REST_API, CSV }
@@ -260,6 +275,15 @@ class ReliableSourceManager(
             } catch (failure: Exception) {
                 Timber.tag(TAG).e(failure, "Could not ensure source row for ${source.name}")
             }
+        }
+    }
+
+    /** True when any enabled managed federal source has missing, empty, or old data. */
+    suspend fun hasStaleFederalSources(
+        nowMs: Long = System.currentTimeMillis()
+    ): Boolean = withContext(Dispatchers.IO) {
+        SOURCES.any { source ->
+            isSourceStale(dataSourceRepository.getSourceByName(source.name), nowMs)
         }
     }
 

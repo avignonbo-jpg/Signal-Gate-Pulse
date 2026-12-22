@@ -1,13 +1,8 @@
 package com.signalgate.pulse.ui.screens
 
-import android.annotation.SuppressLint
 import android.app.role.RoleManager
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.PowerManager
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -26,6 +21,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.signalgate.pulse.ui.components.AdvancedGlassCard
+import com.signalgate.pulse.ui.components.isIgnoringBatteryOptimizations
+import com.signalgate.pulse.ui.components.openApplicationSettings
+import com.signalgate.pulse.ui.components.requestBatteryOptimizationExemption
 import com.signalgate.pulse.ui.onboarding.OnboardingViewModel
 import com.signalgate.pulse.ui.theme.*
 import org.koin.androidx.compose.koinViewModel
@@ -185,7 +183,7 @@ fun PermissionSettingsScreen(
             item {
                 PermissionRow(
                     title = "Background Reliability",
-                    description = "Allow SignalGate to run during battery-saving modes so call screening can continue reliably in the background.",
+                    description = "Allow SignalGate to run during battery-saving modes so call screening and automatic data sync can continue reliably in the background.",
                     isRequired = false,
                     isGranted = batteryExempt,
                     onToggleOn = { requestBatteryOptimizationExemption(context) },
@@ -246,36 +244,4 @@ private fun PermissionRow(
             )
         }
     }
-}
-
-private fun isIgnoringBatteryOptimizations(context: Context): Boolean {
-    val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-    return powerManager.isIgnoringBatteryOptimizations(context.packageName)
-}
-
-// Call screening is silently inert if the OS kills the process in Doze/App Standby,
-// so this exemption is not optional cosmetic battery tuning — it's required for the
-// core feature to function. Suppression scoped to this single call site only.
-@SuppressLint("BatteryLife")
-private fun requestBatteryOptimizationExemption(context: Context) {
-    val directIntent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-        data = Uri.parse("package:${context.packageName}")
-    }
-    try {
-        context.startActivity(directIntent)
-    } catch (e: Exception) {
-        try {
-            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-        } catch (e2: Exception) {
-            openApplicationSettings(context)
-        }
-    }
-}
-
-private fun openApplicationSettings(context: Context) {
-    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-        data = Uri.fromParts("package", context.packageName, null)
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK
-    }
-    context.startActivity(intent)
 }

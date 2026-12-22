@@ -5,10 +5,14 @@ import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequest
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.signalgate.pulse.logic.ReliableSourceManager
 import com.signalgate.pulse.security.ScreeningHealthMonitor
 import kotlinx.coroutines.CancellationException
@@ -36,6 +40,23 @@ class CommunitySyncWorker(
     private val screeningHealthMonitor: ScreeningHealthMonitor by inject()
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val onlyIfStale = inputData.getBoolean(KEY_ONLY_IF_STALE, false)
+        if (onlyIfStale) {
+            val stale = try {
+                reliableSourceManager.hasStaleFederalSources()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "Could not check source freshness; running startup sync")
+                true
+            }
+            if (!stale) {
+                Timber.i("Startup sync skipped: federal source data is fresh")
+                return@withContext Result.success()
+            }
+            Timber.i("Startup sync: federal source data is missing or stale")
+        }
+
         Timber.i("CommunitySyncWorker started")
 
         try {
@@ -71,6 +92,10 @@ class CommunitySyncWorker(
         /** Single unique-work name for this worker — used by enqueueUniquePeriodicWork(). */
         const val WORK_NAME = "community_sync"
 
+        /** Unique one-time work name for the stale-data startup catch-up. */
+        internal const val STARTUP_WORK_NAME = "community_sync_startup"
+        internal const val KEY_ONLY_IF_STALE = "only_if_stale"
+
         private const val SYNC_INTERVAL_HOURS = 24L
         private const val BACKOFF_DELAY_MINUTES = 10L
 
@@ -90,7 +115,45 @@ class CommunitySyncWorker(
          * duplicate syncs across restarts.
          */
         fun schedule(context: Context) {
-            val request = PeriodicWorkRequestBuilder<CommunitySyncWorker>(
+            val request = periodicRequest(requiresBatteryNotLow = true)
+
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                WORK_NAME,
+                ExistingPeriodicWorkPolicy.KEEP,
+                request
+            )
+
+            Timber.tag(TAG).i("Scheduled: daily, backoff=${BACKOFF_DELAY_MINUTES}min exponential, network+battery constraints")
+        }
+
+        /**
+         * Applies the user's low-battery sync choice to the existing unique
+         * periodic job. The battery constraint is kept by default; it is removed
+         * only when the user turns on "Sync on low battery" in Data Sources.
+         */
+        fun updateSchedule(context: Context, allowSyncOnLowBattery: Boolean) {
+            applyScheduleUpdate(WorkManager.getInstance(context), allowSyncOnLowBattery)
+        }
+
+        internal fun applyScheduleUpdate(
+            workManager: WorkManager,
+            allowSyncOnLowBattery: Boolean
+        ) {
+            val request = periodicRequest(requiresBatteryNotLow = !allowSyncOnLowBattery)
+
+            workManager.enqueueUniquePeriodicWork(
+                WORK_NAME,
+                ExistingPeriodicWorkPolicy.UPDATE,
+                request
+            )
+
+            Timber.tag(TAG).i(
+                "Updated: daily sync, low-battery allowed=$allowSyncOnLowBattery"
+            )
+        }
+
+        private fun periodicRequest(requiresBatteryNotLow: Boolean): PeriodicWorkRequest =
+            PeriodicWorkRequestBuilder<CommunitySyncWorker>(
                 SYNC_INTERVAL_HOURS, TimeUnit.HOURS
             )
                 .setBackoffCriteria(
@@ -100,18 +163,34 @@ class CommunitySyncWorker(
                 .setConstraints(
                     Constraints.Builder()
                         .setRequiredNetworkType(NetworkType.CONNECTED)
-                        .setRequiresBatteryNotLow(true)
+                        .setRequiresBatteryNotLow(requiresBatteryNotLow)
                         .build()
                 )
                 .build()
 
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
+        /**
+         * Runs one catch-up sync soon after app start when enabled federal data is
+         * missing, empty, or older than 24 hours. Uses network constraint only so a
+         * low battery (for example 12%) does not delay the short fetch. KEEP prevents
+         * duplicate catch-up jobs while one is still pending or running.
+         */
+        fun scheduleStartupCatchUp(context: Context) {
+            val request = OneTimeWorkRequestBuilder<CommunitySyncWorker>()
+                .setInputData(workDataOf(KEY_ONLY_IF_STALE to true))
+                .setConstraints(
+                    Constraints.Builder()
+                        .setRequiredNetworkType(NetworkType.CONNECTED)
+                        .build()
+                )
+                .build()
+
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                STARTUP_WORK_NAME,
+                ExistingWorkPolicy.KEEP,
                 request
             )
 
-            Timber.tag(TAG).i("Scheduled: daily, backoff=${BACKOFF_DELAY_MINUTES}min exponential, network+battery constraints")
+            Timber.tag(TAG).i("Scheduled: startup catch-up when source data is stale, network constraint")
         }
     }
 }

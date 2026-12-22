@@ -10,10 +10,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.signalgate.pulse.database.entities.SourceEntity
 import com.signalgate.pulse.logic.ReliableSourceManager
+import com.signalgate.pulse.logic.SyncBatteryPolicy
+import com.signalgate.pulse.ui.components.AdvancedGlassCard
 import com.signalgate.pulse.ui.components.GlassCard
+import com.signalgate.pulse.ui.components.LowBatterySyncCard
+import com.signalgate.pulse.ui.components.rememberLowBatterySyncWarningState
 import com.signalgate.pulse.utils.humanReadable
 import org.koin.androidx.compose.koinViewModel
 
@@ -31,11 +36,17 @@ import org.koin.androidx.compose.koinViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SourcesScreen(viewModel: SourcesViewModel = koinViewModel()) {
+    val context = LocalContext.current
     val sources by viewModel.sources.collectAsState(initial = emptyList())
     val contactCount by viewModel.contactsEntryCount.collectAsState(initial = 0)
     val isSyncing by viewModel.isSyncing.collectAsState()
     val sourceActionError by viewModel.sourceActionError.collectAsState()
+    val allowSyncOnLowBattery by viewModel.allowSyncOnLowBattery.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val lowBatteryWarning = rememberLowBatterySyncWarningState(
+        sources = sources,
+        allowSyncOnLowBattery = allowSyncOnLowBattery
+    )
 
     LaunchedEffect(sourceActionError) {
         sourceActionError?.let { message ->
@@ -78,6 +89,29 @@ fun SourcesScreen(viewModel: SourcesViewModel = koinViewModel()) {
                     contentPadding = PaddingValues(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (lowBatteryWarning.showWarning) {
+                        item {
+                            LowBatterySyncCard(
+                                batteryPercent = lowBatteryWarning.batteryPercent,
+                                isSyncing = isSyncing,
+                                onSyncNow = { viewModel.syncAllSources() },
+                                onAllowLowBattery = {
+                                    viewModel.setSyncOnLowBattery(context, true)
+                                    viewModel.syncAllSources()
+                                }
+                            )
+                        }
+                    }
+                    item {
+                        SyncOnLowBatteryCard(
+                            checked = allowSyncOnLowBattery,
+                            onCheckedChange = { enabled ->
+                                val syncStaleDataNow = enabled && lowBatteryWarning.showWarning
+                                viewModel.setSyncOnLowBattery(context, enabled)
+                                if (syncStaleDataNow) viewModel.syncAllSources()
+                            }
+                        )
+                    }
                     items(sources, key = { it.id }) { source ->
                         SourceRow(
                             source = source,
@@ -89,6 +123,34 @@ fun SourcesScreen(viewModel: SourcesViewModel = koinViewModel()) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SyncOnLowBatteryCard(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    AdvancedGlassCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Sync on low battery", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Daily automatic sync waits when the battery is " +
+                        "${SyncBatteryPolicy.LOW_BATTERY_THRESHOLD_PERCENT}% or lower. " +
+                        "Turn this on to let it run at any battery level.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange
+            )
         }
     }
 }

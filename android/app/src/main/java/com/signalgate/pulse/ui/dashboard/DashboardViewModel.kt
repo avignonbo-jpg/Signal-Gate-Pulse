@@ -11,6 +11,7 @@ import com.signalgate.pulse.database.repositories.SettingKeys
 import com.signalgate.pulse.database.repositories.SettingRepository
 import com.signalgate.pulse.logic.SourceSyncUseCase
 import com.signalgate.pulse.security.ScreeningHealthMonitor
+import com.signalgate.pulse.workers.CommunitySyncWorker
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -89,15 +90,70 @@ class DashboardViewModel(
     private val _isOnboardingComplete = MutableStateFlow<Boolean?>(null)
     val isOnboardingComplete: StateFlow<Boolean?> = _isOnboardingComplete.asStateFlow()
 
+    private val _allowSyncOnLowBattery = MutableStateFlow(false)
+    val allowSyncOnLowBattery: StateFlow<Boolean> = _allowSyncOnLowBattery.asStateFlow()
+
+    // Null until loaded so the post-onboarding battery prompt never flashes on
+    // a returning user who already answered it.
+    private val _batteryOptimizationPromptSeen = MutableStateFlow<Boolean?>(null)
+    val batteryOptimizationPromptSeen: StateFlow<Boolean?> =
+        _batteryOptimizationPromptSeen.asStateFlow()
+
     init {
         observeDataSources()
         loadOnboardingStatus()
+        loadBackgroundReliabilityPrefs()
     }
 
     private fun loadOnboardingStatus() {
         viewModelScope.launch {
             val value = settingRepository.getSettingValue(SettingKeys.ONBOARDING_COMPLETE)
             _isOnboardingComplete.value = value?.toBoolean() ?: false
+        }
+    }
+
+    private fun loadBackgroundReliabilityPrefs() {
+        viewModelScope.launch {
+            _allowSyncOnLowBattery.value = runCatching {
+                settingRepository.getSettingValue(SettingKeys.SYNC_ON_LOW_BATTERY) == "true"
+            }.getOrDefault(false)
+            _batteryOptimizationPromptSeen.value = runCatching {
+                settingRepository.getSettingValue(SettingKeys.BATTERY_OPTIMIZATION_PROMPT_SHOWN)
+                    ?.toBoolean() ?: false
+            }.getOrDefault(false)
+        }
+    }
+
+    /** Saves the low-battery choice and applies it to the daily sync job. */
+    fun setSyncOnLowBattery(context: Context, enabled: Boolean) {
+        viewModelScope.launch {
+            _sourceActionError.value = null
+            try {
+                // Apply the schedule first so a WorkManager failure does not
+                // leave a saved setting that the current UI treats as active.
+                CommunitySyncWorker.updateSchedule(context.applicationContext, enabled)
+                settingRepository.setSetting(
+                    SettingKeys.SYNC_ON_LOW_BATTERY,
+                    enabled.toString()
+                )
+                _allowSyncOnLowBattery.value = enabled
+            } catch (e: Exception) {
+                Timber.tag(TAG).e(e, "Failed to update low-battery sync setting")
+                _sourceActionError.value =
+                    "Couldn't update the low-battery sync setting. Please try again."
+            }
+        }
+    }
+
+    /** Records that the post-onboarding battery optimization prompt was answered. */
+    fun markBatteryOptimizationPromptSeen() {
+        _batteryOptimizationPromptSeen.value = true
+        viewModelScope.launch {
+            runCatching {
+                settingRepository.setSetting(SettingKeys.BATTERY_OPTIMIZATION_PROMPT_SHOWN, "true")
+            }.onFailure {
+                Timber.tag(TAG).w(it, "Failed to persist battery optimization prompt state")
+            }
         }
     }
 
